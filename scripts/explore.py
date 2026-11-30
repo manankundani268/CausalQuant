@@ -20,3 +20,30 @@ Annualized_volatility = returns.std()*(np.sqrt(252))
 print(f'Annualized volatility: {Annualized_volatility}')
 Sharpe = Annualized_return/Annualized_volatility
 print(f'Sharpe Ratio: {Sharpe}')
+
+r_series = returns.squeeze()
+equity = 1.0
+peak = 1.0
+worst = 0.0
+worst_date = None
+drawdowns = []
+
+eq_vec = (1 + r_series).cumprod()
+peak_vec = eq_vec.cummax()
+dd_vec = eq_vec / peak_vec - 1
+print("Vectorized:", dd_vec.min(), dd_vec.idxmin())
+
+for date,r in r_series.items():
+  equity = equity*(1+r)
+  peak = max(peak,equity)
+  dd = equity/peak - 1
+  drawdowns.append(dd)
+  if dd< worst:
+    worst = dd
+    worst_date = date
+
+
+print("Max drawdown:", worst)
+print("Date:", worst_date)
+print("Days counted:", len(drawdowns))
+print("Difference:",abs(dd_vec.min() - worst))
