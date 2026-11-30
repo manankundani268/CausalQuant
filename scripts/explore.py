@@ -1,26 +1,26 @@
-import yfinance as yf
-import pandas as pd
 import numpy as np
+import yfinance as yf
+
 from causalquant.config import load_config
 
-ticker = 'RELIANCE.NS'
+ticker = "RELIANCE.NS"
 
-data = yf.download(ticker,start='2020-01-01',end = '2025-12-31',interval = '1d')
-returns = data['Close'].pct_change()
+data = yf.download(ticker, start="2020-01-01", end="2025-12-31", interval="1d")
+returns = data["Close"].pct_change()
 
 print(data.head())
-print(f'Shape of data: {data.shape}')
+print(f"Shape of data: {data.shape}")
 print(returns)
 returns = returns.dropna()
-print(f'Mean of returns: {returns.mean()}')
-print(f'Standard deviation of returns: {returns.std()}')
+print(f"Mean of returns: {returns.mean()}")
+print(f"Standard deviation of returns: {returns.std()}")
 
-Annualized_return = returns.mean()*252
-print(f'Annualized return: {Annualized_return}')
-Annualized_volatility = returns.std()*(np.sqrt(252))
-print(f'Annualized volatility: {Annualized_volatility}')
-Sharpe = Annualized_return/Annualized_volatility
-print(f'Sharpe Ratio: {Sharpe}')
+Annualized_return = returns.mean() * 252
+print(f"Annualized return: {Annualized_return}")
+Annualized_volatility = returns.std() * (np.sqrt(252))
+print(f"Annualized volatility: {Annualized_volatility}")
+Sharpe = Annualized_return / Annualized_volatility
+print(f"Sharpe Ratio: {Sharpe}")
 
 r_series = returns.squeeze()
 equity = 1.0
@@ -34,21 +34,21 @@ peak_vec = eq_vec.cummax()
 dd_vec = eq_vec / peak_vec - 1
 print("Vectorized:", dd_vec.min(), dd_vec.idxmin())
 
-for date,r in r_series.items():
-  equity = equity*(1+r)
-  peak = max(peak,equity)
-  dd = equity/peak - 1
-  drawdowns.append(dd)
-  if dd< worst:
-    worst = dd
-    worst_date = date
+for date, r in r_series.items():
+    equity = equity * (1 + r)
+    peak = max(peak, equity)
+    dd = equity / peak - 1
+    drawdowns.append(dd)
+    if dd < worst:
+        worst = dd
+        worst_date = date
 
 
 print("Max drawdown:", worst)
 print("Date:", worst_date)
 print("Days counted:", len(drawdowns))
-print("Difference:",abs(dd_vec.min() - worst))
+print("Difference:", abs(dd_vec.min() - worst))
 
 config = load_config("configs/universe.yaml")
 print(config["tickers"])
-print(type(config['data']['start']))
+print(type(config["data"]["start"]))
