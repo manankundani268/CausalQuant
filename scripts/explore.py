@@ -1,6 +1,7 @@
 import yfinance as yf
 import pandas as pd
 import numpy as np
+from causalquant.config import load_config
 
 ticker = 'RELIANCE.NS'
 
@@ -47,3 +48,7 @@ print("Max drawdown:", worst)
 print("Date:", worst_date)
 print("Days counted:", len(drawdowns))
 print("Difference:",abs(dd_vec.min() - worst))
+
+config = load_config("configs/universe.yaml")
+print(config["tickers"])
+print(type(config['data']['start']))

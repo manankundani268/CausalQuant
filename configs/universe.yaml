@@ -1,0 +1,13 @@
+# Universe for the early exploration phase.
+# Caveat: all five are today's large, successful NSE companies, so this list
+# has survivorship bias (we only picked stocks that stayed big).
+data:
+  start: "2020-01-01"
+  end: "2025-12-31"   # yfinance treats the end date as exclusive, so this day is not included
+
+tickers:
+  - RELIANCE.NS
+  - HDFCBANK.NS
+  - ICICIBANK.NS
+  - INFY.NS
+  - SBIN.NS
