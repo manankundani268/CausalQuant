@@ -1,5 +1,4 @@
-
 def test_package_imports():
-  import causalquant
+    import causalquant
 
-  assert causalquant is not None
+    assert causalquant is not None
