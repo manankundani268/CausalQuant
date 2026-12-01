@@ -48,3 +48,14 @@ def test_negative_price_is_rejected(good_prices):
     good_prices.iloc[3, 1] = -5.0
     with pytest.raises(ValueError, match="Zero or negative prices"):
         validate_prices(good_prices)
+
+
+def test_too_much_missing_data_is_rejected(good_prices):
+    good_prices.iloc[1, 0] = float("nan")  # 1 of 5 rows = 20% missing
+    with pytest.raises(ValueError, match="Too much missing data"):
+        validate_prices(good_prices)
+
+
+def test_missing_data_within_limit_passes(good_prices):
+    good_prices.iloc[1, 0] = float("nan")  # 20% missing, limit raised to 25%
+    validate_prices(good_prices, max_missing=0.25)  # must not raise
