@@ -1,0 +1,11 @@
+file: data/raw/prices.parquet
+sha256: 4f26e373f70ebbf78a99d1ad18789697293093cf1e4158bbb1fee176f41c0e7a
+rows: 1486
+columns:
+- HDFCBANK.NS
+- ICICIBANK.NS
+- INFY.NS
+- RELIANCE.NS
+- SBIN.NS
+first_date: '2020-01-01'
+last_date: '2025-12-30'
