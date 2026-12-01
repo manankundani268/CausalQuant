@@ -12,6 +12,6 @@ def load_config(path: str | Path) -> dict[str, Any]:
         data = yaml.safe_load(file) or {}
 
     if not isinstance(data, dict):
-        raise ValueError(f"Expected YAML root to be a dictionary, got {type(data).__name__}")
+        raise TypeError(f"Expected YAML root to be a dictionary, got {type(data).__name__}")
 
     return data

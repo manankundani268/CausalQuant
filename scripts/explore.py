@@ -3,6 +3,7 @@ import yfinance as yf
 
 from causalquant.config import load_config
 from causalquant.data.loader import download_prices
+from causalquant.data.validate import validate_prices
 
 ticker = "RELIANCE.NS"
 
@@ -52,11 +53,25 @@ print("Difference:", abs(dd_vec.min() - worst))
 
 config = load_config("configs/universe.yaml")
 
-tickers = config['tickers']
-start = config['data']['start']
-end = config['data']['end']
+tickers = config["tickers"]
+start = config["data"]["start"]
+end = config["data"]["end"]
 
-prices = download_prices(tickers,start,end)
+prices = download_prices(tickers, start, end)
+
+validate_prices(prices=prices)
+
+broken = prices.copy()
+broken["ICICIBANK.NS"] = float("nan")
+try:
+    validate_prices(broken)
+except ValueError as e:
+    print("Caught: ", e)
 
 print(prices.shape)
 print(prices.head())
+
+print(prices.isna().sum())
+print(prices.index.is_unique)
+print(prices.index.is_monotonic_increasing)
+print(prices.min())
