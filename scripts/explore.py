@@ -2,6 +2,7 @@ import numpy as np
 import yfinance as yf
 
 from causalquant.config import load_config
+from causalquant.data.loader import download_prices
 
 ticker = "RELIANCE.NS"
 
@@ -50,5 +51,12 @@ print("Days counted:", len(drawdowns))
 print("Difference:", abs(dd_vec.min() - worst))
 
 config = load_config("configs/universe.yaml")
-print(config["tickers"])
-print(type(config["data"]["start"]))
+
+tickers = config['tickers']
+start = config['data']['start']
+end = config['data']['end']
+
+prices = download_prices(tickers,start,end)
+
+print(prices.shape)
+print(prices.head())
