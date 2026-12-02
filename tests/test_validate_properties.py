@@ -14,9 +14,7 @@ COLUMNS = ["A.NS", "B.NS", "C.NS"]
 positive_values = arrays(
     np.float64,
     (N_ROWS, N_COLS),
-    elements=st.floats(
-        min_value=0.01, max_value=1e6, allow_nan=False, allow_infinity=False
-    ),
+    elements=st.floats(min_value=0.01, max_value=1e6, allow_nan=False, allow_infinity=False),
 )
 
 
