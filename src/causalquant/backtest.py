@@ -24,3 +24,44 @@ def net_returns(prices, positions, buy_cost=0.0012, sell_cost=0.0010):
     cost = buys * buy_cost + sells * sell_cost
 
     return gross - cost.loc[gross.index]
+
+
+def sharpe(returns):
+    std = returns.std()
+    if std == 0:
+        return 0.0  # never invested: no risk, no return
+    return returns.mean() / std * 252**0.5
+
+
+def max_drawdown(returns):
+    equity = (1 + returns).cumprod()
+    peak = equity.cummax().clip(lower=1.0)  # starting money (1.0) counts as the first peak
+    return (equity / peak - 1).min()
+
+
+def longest_drawdown_days(returns):
+    equity = (1 + returns).cumprod()
+    peak = equity.cummax().clip(lower=1.0)
+    under = (equity / peak - 1) < 0  # True on days below a previous peak
+    groups = (~under).cumsum()  # a day at a peak starts a new group
+    return int(under.groupby(groups).sum().max())
+
+
+def win_rate(returns):
+    traded = returns[returns != 0]  # ignore days spent in cash
+    if len(traded) == 0:
+        return 0.0
+    return (traded > 0).mean()
+
+
+def profit_factor(returns):
+    gains = returns[returns > 0].sum()
+    losses = abs(returns[returns < 0].sum())
+    if losses == 0:
+        return float("inf")  # no losing days at all
+    return gains / losses
+
+
+def turnover(positions):
+    change = positions.diff().fillna(positions.iloc[0])  # the first change starts from 0
+    return change.abs().mean()

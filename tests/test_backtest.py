@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from causalquant.backtest import net_returns, strategy_returns
+from causalquant.backtest import *
 
 dates = pd.date_range("2024-01-01", periods=4)
 prices = pd.Series([100.0, 110.0, 99.0, 108.9], index=dates)
@@ -46,3 +46,38 @@ def test_costs_never_help():
     gross = strategy_returns(prices, positions)
     net = net_returns(prices, positions)
     assert (net <= gross).all()
+
+
+sample = pd.Series([0.10, -0.10, 0.05])
+
+
+def test_max_drawdown():
+    assert round(max_drawdown(sample), 6) == -0.10
+
+
+def test_max_drawdown_first_day_loss():
+    assert round(max_drawdown(pd.Series([-0.05, 0.02])), 6) == -0.05
+
+
+def test_longest_drawdown_days():
+    assert longest_drawdown_days(sample) == 2
+
+
+def test_win_rate():
+    assert round(win_rate(sample), 4) == 0.6667
+
+
+def test_win_rate_ignores_zero_days():
+    assert win_rate(pd.Series([0.0, 0.0, 0.1, -0.1])) == 0.5
+
+
+def test_profit_factor():
+    assert round(profit_factor(sample), 6) == 1.5
+
+
+def test_turnover():
+    assert turnover(pd.Series([0, 1, 1, 0])) == 0.5
+
+
+def test_sharpe_ignores_size():
+    assert round(sharpe(sample), 6) == round(sharpe(2 * sample), 6)
