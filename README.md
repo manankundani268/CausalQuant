@@ -4,7 +4,7 @@ A research project on statistical arbitrage for Indian equities, built to be
 leakage-proof and honestly evaluated. Work in progress.
 
 ## Status
-Part 1 (foundation and data) complete. Next: backtest engine.
+Parts 1 and 2 complete (data and backtest engine). Next: signals.
 
 ## Setup
 ```
@@ -29,3 +29,13 @@ ruff check .
 ## Known limitations
 - The current universe is 5 large, successful NSE stocks, so it has survivorship bias.
 - Prices come from Yahoo Finance via yfinance and can be revised by the source.
+
+## Backtest engine
+`src/causalquant/backtest.py` turns daily positions into returns after Indian
+delivery costs. A position decided at the close of day t earns the return of day t+1.
+Equal-weight buy-and-hold of the 5 test stocks (zero costs) is the benchmark: Sharpe 0.89,
+max drawdown -41%.
+
+Limits: assumes trading at the close, long-only (no shorting in cash delivery),
+no rebalancing costs, and a 5-stock universe of today's large companies
+(survivorship bias).
