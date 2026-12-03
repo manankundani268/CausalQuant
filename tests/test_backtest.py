@@ -1,3 +1,4 @@
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -81,3 +82,72 @@ def test_turnover():
 
 def test_sharpe_ignores_size():
     assert round(sharpe(sample), 6) == round(sharpe(2 * sample), 6)
+
+
+two = pd.DataFrame({"A": prices, "B": prices})
+both_in = pd.DataFrame({"A": [0, 1, 1, 1], "B": [0, 1, 1, 1]}, index=dates)
+one_in = pd.DataFrame({"A": [0, 1, 1, 1], "B": [0, 0, 0, 0]}, index=dates)
+
+
+def test_two_identical_stocks_match_one_stock():
+    single = net_returns(prices, both_in["A"])
+    port = portfolio_returns(two, both_in)
+    assert (port - single).abs().max() < 1e-12
+
+
+def test_idle_stock_halves_the_return():
+    single = net_returns(prices, one_in["A"])
+    port = portfolio_returns(two, one_in)
+    assert (port - single / 2).abs().max() < 1e-12
+
+
+def test_wrong_columns_are_rejected():
+    renamed = both_in.rename(columns={"B": "C"})
+    with pytest.raises(ValueError):
+        portfolio_returns(two, renamed)
+
+
+def make_prices(days=1500):
+    rng = np.random.default_rng(0)
+    daily = rng.normal(0, 0.01, days)  # zero drift, 1% a day
+    idx = pd.date_range("2018-01-01", periods=days, freq="B")
+    return pd.Series(100 * (1 + daily).cumprod(), index=idx)
+
+
+def average_random_sharpe(with_costs):
+    p = make_prices()
+    rng = np.random.default_rng(1)
+    results = []
+    for _ in range(200):
+        pos = pd.Series(rng.choice([-1, 1], size=len(p)), index=p.index)
+        r = net_returns(p, pos) if with_costs else strategy_returns(p, pos)
+        results.append(sharpe(r))
+    return np.mean(results)
+
+
+def test_random_strategies_earn_nothing_before_costs():
+    assert abs(average_random_sharpe(with_costs=False)) < 0.1
+
+
+def test_random_strategies_lose_after_costs():
+    assert average_random_sharpe(with_costs=True) < -1.0
+
+
+def test_a_cheater_looks_amazing():
+    p = make_prices()
+    tomorrow = p.pct_change().shift(-1)  # looks at the future on purpose
+    pos = np.sign(tomorrow).fillna(0)
+    assert sharpe(strategy_returns(p, pos)) > 10
+
+
+def test_changing_a_decision_never_changes_earlier_returns():
+    p = make_prices(days=200)
+    rng = np.random.default_rng(2)
+    base = pd.Series(rng.choice([-1, 0, 1], size=len(p)), index=p.index)
+    r_base = net_returns(p, base)
+    for t in [10, 50, 100, 150]:
+        changed = base.copy()
+        changed.iloc[t] = 1 if base.iloc[t] != 1 else -1
+        r_changed = net_returns(p, changed)
+        day = p.index[t]
+        assert r_base.loc[:day].equals(r_changed.loc[:day])

@@ -65,3 +65,10 @@ def profit_factor(returns):
 def turnover(positions):
     change = positions.diff().fillna(positions.iloc[0])  # the first change starts from 0
     return change.abs().mean()
+
+
+def portfolio_returns(prices, positions, buy_cost=0.0012, sell_cost=0.0010):
+    """Equal weight portfolio: each stoch gets 1/N of the capital"""
+    if list(prices.columns) != list(positions.columns):
+        raise ValueError("prices and positions must have the same columns")
+    return net_returns(prices, positions, buy_cost, sell_cost).mean(axis=1)
