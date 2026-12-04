@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "causalquant"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = ["numpy", "pandas", "pyarrow", "pyyaml", "yfinance"]
+dependencies = ["numpy", "pandas", "pyarrow", "pyyaml", "yfinance","scipy"]
 
 [project.optional-dependencies]
 dev = ["pytest", "hypothesis", "ruff", "pre-commit"]
