@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from causalquant.signals import kalman_filter, zscore
+from causalquant.signals import half_life, kalman_filter, zscore
 
 
 def test_zscore_hand_example():
@@ -63,3 +63,13 @@ def test_big_r_on_kalman_filter():
     res1 = full1.diff().abs().mean()
     res2 = full2.diff().abs().mean()
     assert res1 > res2
+
+
+def test_growing_gap_has_no_half_life():
+    gap = pd.Series(1.2 ** np.arange(20))
+    assert half_life(gap) == float("inf")
+
+
+def test_half_life_hand_example():
+    gap = pd.Series(10 * 0.8 ** np.arange(20))
+    assert round(half_life(gap), 3) == 3.106

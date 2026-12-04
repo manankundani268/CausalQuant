@@ -1,3 +1,4 @@
+import numpy as np
 import pandas as pd
 
 
@@ -19,3 +20,14 @@ def kalman_filter(prices, q, r, guess0=None, p0=1.0):
         out.append(guess)
 
     return pd.Series(out, index=prices.index)
+
+
+def half_life(gap):
+    data = pd.DataFrame({"change": gap.diff(), "lagged": gap.shift(1)}).dropna()
+    b = np.polyfit(data["lagged"], data["change"], 1)[0]
+    if b >= 0:
+        return float("inf")
+    elif b <= -1:
+        return float("nan")
+    else:
+        return np.log(2) / -np.log(1 + b)
