@@ -1,0 +1,2 @@
+date,strategy,window,entry,exit,sharpe_before_costs,sharpe_after_costs,max_drawdown,notes
+2026-12-05,zscore_mean_reversion,20,-1.0,0.0,0.2979924546533024,0.18460199148329437,-0.3767705062129787,first run on all 5 stocks equal weight portfolio using frozen data 2020-2025
