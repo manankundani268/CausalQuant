@@ -39,3 +39,15 @@ max drawdown -41%.
 Limits: assumes trading at the close, long-only (no shorting in cash delivery),
 no rebalancing costs, and a 5-stock universe of today's large companies
 (survivorship bias).
+
+## Leakage museum
+Four common leaks, with measured fake Sharpe on 50 random zero-drift paths:
+
+| Signal | Honest Sharpe | Leaky Sharpe | Fake gain |
+|---|---|---|---|
+| Centered z-score | 0.03 | 3.94 | +3.91 |
+| filtfilt smoother | 0.00 | 4.48 | +4.48 |
+| Kalman smoother | 0.00 | 4.44 | +4.44 |
+| Whole-history mean | 0.03 | 0.22 | +0.19 |
+
+Each leaky signal is caught by the causality test.

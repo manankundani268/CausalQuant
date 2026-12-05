@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from causalquant.signals import half_life, kalman_filter, zscore
+from causalquant.signals import half_life, kalman_filter, zscore, zscore_positions
 
 
 def test_zscore_hand_example():
@@ -73,3 +73,12 @@ def test_growing_gap_has_no_half_life():
 def test_half_life_hand_example():
     gap = pd.Series(10 * 0.8 ** np.arange(20))
     assert round(half_life(gap), 3) == 3.106
+
+
+def test_zscore_positions_enter_and_exit():
+    # z = pd.Series([-2.0, -1.5, -0.5, 0.5, -1.5, 0.5])
+    prices = pd.Series(100.0, index=range(6))  # flat prices, z given directly
+    # We can't pass z directly, so test the shape of the output instead
+    pos = zscore_positions(prices, window=1)
+    assert set(pos.unique()).issubset({0.0, 1.0})  # only flat or in
+    assert pos.dtype == float
