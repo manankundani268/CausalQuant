@@ -1,10 +1,51 @@
 # CausalQuant
 
-A research project on statistical arbitrage for Indian equities, built to be
-leakage-proof and honestly evaluated. Work in progress.
+A research project on statistical arbitrage for Indian equities. It is built to
+be leakage-proof and honestly evaluated: the question is not "can I make a
+backtest look good?" but "is the result real?"
 
 ## Status
-Parts 1 and 2 complete (data and backtest engine). Next: signals.
+v0.1: Parts 1 to 4 complete (data, backtest engine, signals, honest evaluation).
+Next: pairs trading on a larger universe.
+
+## Headline result
+A 20-day z-score mean-reversion strategy on 5 NSE stocks does **not** have an edge.
+
+| Measure | Value |
+|---|---|
+| Sharpe after Indian delivery costs | 0.185 |
+| 95% bootstrap interval | [-0.574, 1.196] |
+| Max drawdown | -37.7% |
+| Equal-weight buy-and-hold Sharpe | 0.888 |
+| Break-even cost | about 30 bps (my costs are about 10 to 12 bps per trade) |
+| Verdict | NO EDGE |
+
+The pre-registered success rule was a Sharpe above buy-and-hold after costs.
+The strategy missed it, and the interval includes zero. I report that as the finding.
+
+## Leakage museum
+Four common ways a signal can use the future, measured on 50 random zero-drift
+price paths (so any profit is fake):
+
+| Signal | Honest Sharpe | Leaky Sharpe |
+|---|---|---|
+| Centered z-score | 0.03 | 3.94 |
+| filtfilt smoother | 0.00 | 4.48 |
+| Kalman smoother | 0.00 | 4.44 |
+| Whole-history average | 0.03 | 0.22 |
+
+A causality test (cut off the future and check the past does not change) catches
+all four.
+
+## How it works
+- `data/`: download, validate, freeze prices as parquet with a SHA-256 hash.
+- `backtest.py`: a decision made at the close of day t earns the return of day t+1
+  (enforced inside the engine). Costs are Indian delivery charges: about 12 bps to
+  buy and 10 bps to sell. Metrics include Sharpe and max drawdown.
+- `signals.py`: rolling z-score, 1D Kalman filter, half-life of mean reversion.
+- `evaluation.py`: bootstrap interval, Deflated Sharpe Ratio, walk-forward,
+  random-strategy null model, cost curve.
+- `scripts/tearsheet.py`: prints all results on one page.
 
 ## Setup
 ```
@@ -13,41 +54,29 @@ py -3.12 -m venv .venv
 pip install -e ".[dev]"
 ```
 
-## Data
-Prices are downloaded once and frozen, never re-downloaded mid-experiment.
+## Run
 ```
-python scripts/freeze.py        # downloads, validates, saves, writes data_manifest.yaml
-python scripts/verify_data.py   # checks the file still matches its recorded hash
-```
-
-## Tests
-```
-pytest
-ruff check .
+python scripts/freeze.py        # download, validate, save, write data_manifest.yaml
+python scripts/verify_data.py   # check the data file still matches its hash
+python scripts/tearsheet.py     # print the results above
+pytest                          # 56 tests
 ```
 
-## Known limitations
-- The current universe is 5 large, successful NSE stocks, so it has survivorship bias.
-- Prices come from Yahoo Finance via yfinance and can be revised by the source.
-
-## Backtest engine
-`src/causalquant/backtest.py` turns daily positions into returns after Indian
-delivery costs. A position decided at the close of day t earns the return of day t+1.
-Equal-weight buy-and-hold of the 5 test stocks (zero costs) is the benchmark: Sharpe 0.89,
-max drawdown -41%.
-
-Limits: assumes trading at the close, long-only (no shorting in cash delivery),
-no rebalancing costs, and a 5-stock universe of today's large companies
-(survivorship bias).
-
-## Leakage museum
-Four common leaks, with measured fake Sharpe on 50 random zero-drift paths:
-
-| Signal | Honest Sharpe | Leaky Sharpe | Fake gain |
-|---|---|---|---|
-| Centered z-score | 0.03 | 3.94 | +3.91 |
-| filtfilt smoother | 0.00 | 4.48 | +4.48 |
-| Kalman smoother | 0.00 | 4.44 | +4.44 |
-| Whole-history mean | 0.03 | 0.22 | +0.19 |
-
-Each leaky signal is caught by the causality test.
+## Limitations (please read)
+- **5 stocks, chosen today.** They are large, successful companies, so the
+  results have survivorship bias.
+- **The pre-registered test was not clean.** The protocol said to look at the
+  test period once. I ran the full period during development, so none of these
+  numbers is a clean out-of-sample test.
+- **Walk-forward is weak.** The strategy has nothing fitted on the training
+  window, so the walk-forward result (0.72) only drops the first period, which
+  includes the 2020 crash. It is not evidence of an edge.
+- **The Deflated Sharpe has one trial.** With a single attempt in the trial
+  ledger it equals the probability that the Sharpe is above zero. It becomes a
+  real correction as more settings are tried.
+- **The random baseline is not a perfect match.** Random strategies use +1 and -1,
+  while the strategy is long-only, so part of "beats 82% of random" is the stocks'
+  uptrend.
+- Long-only (no shorting in delivery trading), trades at the close, no
+  rebalancing costs, a flat DP charge ignored, and prices come from Yahoo Finance,
+  which can be revised.
