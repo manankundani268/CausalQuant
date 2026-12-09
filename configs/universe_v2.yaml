@@ -1,0 +1,26 @@
+# Universe v2 for pairs trading research.
+# Source: niftyindices.com, retrieved on 9 december 2026.
+# Survivorship bias: these are today's large companies, so the results look
+# better than a list made at the start of 2020 would. Say so in the README.
+# Pairs are only formed inside the same sector group.
+data:
+  start: "2020-01-01"
+  end: "2025-12-31"   # yfinance treats the end date as exclusive
+  file: data/raw/prices_v2.parquet
+  manifest: manifests/prices_v2.yaml
+
+tickers:
+  "Financial Services":
+    [HDFCBANK.NS, ICICIBANK.NS, SBIN.NS, AXISBANK.NS, KOTAKBANK.NS, BAJFINANCE.NS, BAJAJFINSV.NS]
+  "Information Technology":
+    [TCS.NS, INFY.NS, HCLTECH.NS, TECHM.NS, WIPRO.NS]
+  "Automobile & Auto Components":
+    ["MARUTI.NS", "M&M.NS", "BAJAJ-AUTO.NS", "EICHERMOT.NS", "HEROMOTOCO.NS"]
+  "FMCG":
+    [HINDUNILVR.NS, ITC.NS, NESTLEIND.NS, TATACONSUM.NS, BRITANNIA.NS]
+  "Healthcare":
+    [SUNPHARMA.NS, CIPLA.NS, DRREDDY.NS, APOLLOHOSP.NS]
+  "Oil, Gas & Power":
+    [RELIANCE.NS, ONGC.NS, COALINDIA.NS, NTPC.NS, POWERGRID.NS]
+  "Metals, Construction & Durables":
+    [TATASTEEL.NS, HINDALCO.NS, JSWSTEEL.NS, LT.NS, ULTRACEMCO.NS, ASIANPAINT.NS, TITAN.NS]

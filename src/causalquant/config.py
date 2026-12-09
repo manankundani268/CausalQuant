@@ -15,3 +15,14 @@ def load_config(path: str | Path) -> dict[str, Any]:
         raise TypeError(f"Expected YAML root to be a dictionary, got {type(data).__name__}")
 
     return data
+
+
+def all_tickers(config):
+    tickers = config["tickers"]
+    if isinstance(tickers, dict):
+        return [t for group in tickers.values() for t in group]
+    return list(tickers)
+
+
+def sector_map(config):
+    return {t: sector for sector, group in config["tickers"].items() for t in group}

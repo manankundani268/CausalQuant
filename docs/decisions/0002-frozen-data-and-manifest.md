@@ -67,7 +67,16 @@ Harder:
   so it is a decision and never an accident.
 - The data file is not on GitHub (it is in `.gitignore`). Someone who clones the
   project must download their own copy, and the numbers will be very slightly
-  different, so their fingerprint will not match mine. I still need to decide how
-  to handle that.
+  different, so their fingerprint will not match mine.See ADR 0006 for the v2 version of this problem.
 - The fingerprint covers the file's bytes. A different version of pandas or
   pyarrow could write different bytes for the same table. I have not tested this.
+- Downloading 38 tickers at once showed that the silent empty-column failure is
+  random: a different ticker failed on each of three runs. The fix is a retry
+  loop in `download_prices`, described in ADR 0006. The loop only retries columns
+  that are completely empty. Real gaps and short histories still stop the program
+  in `validate_prices`.
+- The v2 data file (`data/raw/prices_v2.parquet`) is also in `.gitignore`, so CI
+  and anyone who clones the repo cannot check the v2 hash
+  (`d7ce6c35…7b9b`). The manifest in `manifests/prices_v2.yaml` records the hash,
+  but nothing outside my machine can prove it. This is still the open problem
+  above, not solved.
