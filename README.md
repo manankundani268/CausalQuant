@@ -5,8 +5,10 @@ be leakage-proof and honestly evaluated: the question is not "can I make a
 backtest look good?" but "is the result real?"
 
 ## Status
-v0.1: Parts 1 to 4 complete (data, backtest engine, signals, honest evaluation).
-Next: pairs trading on a larger universe.
+v0.2: Parts 1 to 5 complete in code (data, backtest engine, signals, honest
+evaluation, pairs trading on a 38-stock universe). Pairs trading found no pairs
+under the pre-registered rule. Next: Part 6 (realism), after the pairs result is
+fully understood.
 
 ## Headline result
 A 20-day z-score mean-reversion strategy on 5 NSE stocks does **not** have an edge.
@@ -22,6 +24,27 @@ A 20-day z-score mean-reversion strategy on 5 NSE stocks does **not** have an ed
 
 The pre-registered success rule was a Sharpe above buy-and-hold after costs.
 The strategy missed it, and the interval includes zero. I report that as the finding.
+
+## Part 5 result: pairs trading on 38 NSE stocks (v2)
+
+On 2026-12-17 I ran the pre-registered pipeline once
+(`scripts/run_pairs_v2.py`, `preregistration_v2.md`).
+
+- Formation period 2020-01-01 to 2022-12-31.
+- 703 pairs tested with Engle-Granger cointegration.
+- Benjamini-Hochberg at q = 0.05 selected **0 pairs**.
+- Under the pre-registered rule, no pair reached the trading period, so no
+  trading-period test was run and no pairs Sharpe is reported.
+- **Verdict: NO PAIRS.** The pairs strategy is not supported by this data.
+
+I ran the script twice. Both runs gave the same result. The second run was
+a second look at the same data, so I treat the look as spent. The pre-registration
+asked for one look, and I did not change any setting after seeing the output.
+
+Why this result is plausible: at a 5% threshold, about 35 of 703 pairs would pass
+by luck alone. BH removed all of them, which is the correction doing its job. It
+also means the five-stock result is not a fair test of pairs trading in general. The
+38-stock universe is larger but still drawn from today's large companies (survivorship bias).
 
 ## Leakage museum
 Four common ways a signal can use the future, measured on 50 random zero-drift
@@ -80,3 +103,7 @@ pytest                          # 56 tests
 - Long-only (no shorting in delivery trading), trades at the close, no
   rebalancing costs, a flat DP charge ignored, and prices come from Yahoo Finance,
   which can be revised.
+- **The pairs result rests on one run on the 38-stock universe.** It is a
+  pre-registered null result, not proof that no pair in the Indian market is
+  cointegrated. Shorting is also not modelled yet (delivery trading cannot short),
+  so even a selected pair could not be traded as tested.
