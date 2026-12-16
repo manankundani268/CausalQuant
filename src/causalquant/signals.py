@@ -1,5 +1,8 @@
+from itertools import combinations
+
 import numpy as np
 import pandas as pd
+from statsmodels.tsa.stattools import adfuller, coint
 
 
 def zscore(prices, window):
@@ -51,3 +54,64 @@ def zscore_positions(prices, window=20, entry=-1.0, exit_=0.0):
             pos.iloc[i] = 1.0 if zi < entry else 0.0
             held = pos.iloc[i] == 1.0
     return pos
+
+
+def engle_granger_p(a, b):
+    """p-value that log(a) and log(b) are cointegrated."""
+    _t_stat, p_value, _crit_values = coint(np.log(a), np.log(b))
+    return p_value
+
+
+def scan_pairs(prices):
+    """Test every pair once (column order). Returns a DataFrame: a, b, pvalue."""
+    rows = []
+    for a, b in combinations(prices.columns, 2):
+        rows.append((a, b, engle_granger_p(prices[a], prices[b])))
+    return pd.DataFrame(rows, columns=["a", "b", "pvalue"])
+
+
+def ols_hedge(a, b):
+    """Fit log(a) = beta * log(b) + alpha. Returns (beta, alpha)."""
+    beta, alpha = np.polyfit(np.log(b), np.log(a), 1)
+    return beta, alpha
+
+
+def spread(a, b, beta, alpha):
+    """Spread = log(a) - beta * log(b) - alpha, with beta and alpha GIVEN."""
+    return np.log(a) - beta * np.log(b) - alpha
+
+
+def select_pairs(scan, q=0.05):
+    """BH selection. scan has columns a, b, pvalue. Returns the kept rows."""
+    if scan.empty:
+        return scan.copy()
+
+    ranked = scan.sort_values("pvalue").reset_index(drop=True)
+    m = len(ranked)
+
+    # threshold for row i (rank i+1) is (i + 1) / m * q
+    thresholds = (np.arange(1, m + 1) / m) * q
+
+    # which rows have pvalue <= threshold?
+    passing = ranked["pvalue"] <= thresholds
+
+    # if none pass, return an empty frame; else keep rows 0..last passing index
+    if not passing.any():
+        return ranked.iloc[0:0]
+
+    last_idx = passing[passing].index[-1]
+    return ranked.iloc[: last_idx + 1]
+
+
+def pair_survival(form, trade, pairs):
+    """For each selected pair, fit on `form`, test the spread on `trade`.
+
+    pairs has columns a, b. Returns a DataFrame: a, b, beta, alpha, p_trade.
+    """
+    rows = []
+    for a, b in zip(pairs["a"], pairs["b"]):
+        beta, alpha = ols_hedge(form[a], form[b])
+        s = spread(trade[a], trade[b], beta, alpha)
+        p = adfuller(s.dropna())[1]
+        rows.append((a, b, beta, alpha, p))
+    return pd.DataFrame(rows, columns=["a", "b", "beta", "alpha", "p_trade"])
