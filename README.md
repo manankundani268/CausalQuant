@@ -46,6 +46,8 @@ by luck alone. BH removed all of them, which is the correction doing its job. It
 also means the five-stock result is not a fair test of pairs trading in general. The
 38-stock universe is larger but still drawn from today's large companies (survivorship bias).
 
+The pairs run has no trading-period Sharpe, so it is excluded from the trial count in tearsheet.py. The v1 Deflated Sharpe therefore still counts one trial.
+
 ## Leakage museum
 Four common ways a signal can use the future, measured on 50 random zero-drift
 price paths (so any profit is fake):

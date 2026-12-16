@@ -47,7 +47,9 @@ def main():
     lo, hi = bootstrap_sharpe_ci(r)
     trials = pd.read_csv(LEDGER)
     n_trials = len(trials)
-    sr_std = (trials["sharpe_after_costs"] / np.sqrt(252)).std() if n_trials > 1 else None
+    sharpes = trials["sharpe_after_costs"].dropna()
+    n_trials = len(sharpes)
+    sr_std = (sharpes / np.sqrt(252)).std() if n_trials > 1 else None
     dsr = deflated_sharpe(s / np.sqrt(252), n_trials=n_trials, n_obs=len(r), sr_std=sr_std)
     pct = null_percentile(prices, sharpe(gross))
 
