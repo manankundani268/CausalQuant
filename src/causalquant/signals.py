@@ -112,6 +112,6 @@ def pair_survival(form, trade, pairs):
     for a, b in zip(pairs["a"], pairs["b"]):
         beta, alpha = ols_hedge(form[a], form[b])
         s = spread(trade[a], trade[b], beta, alpha)
-        p = adfuller(s.dropna())[1]
+        p = adfuller(s.dropna(), result_object=False)[1]
         rows.append((a, b, beta, alpha, p))
     return pd.DataFrame(rows, columns=["a", "b", "beta", "alpha", "p_trade"])
