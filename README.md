@@ -5,10 +5,9 @@ be leakage-proof and honestly evaluated: the question is not "can I make a
 backtest look good?" but "is the result real?"
 
 ## Status
-v0.2: Parts 1 to 5 complete in code (data, backtest engine, signals, honest
-evaluation, pairs trading on a 38-stock universe). Pairs trading found no pairs
-under the pre-registered rule. Next: Part 6 (realism), after the pairs result is
-fully understood.
+v0.3: Parts 1 to 6 complete in code (data, backtest engine, signals, honest
+evaluation, pairs on 38 stocks, realism checks). Pairs found no pairs under the
+pre-registered rule. Next: Part 7 (real walk-forward, purged CV, v2 tag).
 
 ## Headline result
 A 20-day z-score mean-reversion strategy on 5 NSE stocks does **not** have an edge.
@@ -46,7 +45,19 @@ by luck alone. BH removed all of them, which is the correction doing its job. It
 also means the five-stock result is not a fair test of pairs trading in general. The
 38-stock universe is larger but still drawn from today's large companies (survivorship bias).
 
-The pairs run has no trading-period Sharpe, so it is excluded from the trial count in tearsheet.py. The v1 Deflated Sharpe therefore still counts one trial.
+The pairs selection run has no trading-period Sharpe, so it is excluded from the trial count in tearsheet.py. The ledger also holds three Part 6 rows (a forced pair), so the v1 Deflated Sharpe now uses 4 trials. Those trials are a different strategy, so that DSR is not a clean multiple-testing correction of the z-score result.
+
+## Part 6: realism checks (single run, 2023-2025)
+Forced pair HDFCBANK/ICICIBANK (not a finding; Part 5 selected no pairs).
+| Check | Result |
+|---|---|
+| Net Sharpe, borrow 0.5%/yr (placeholder) | 0.290 (gross 0.573) |
+| H1: borrow cuts Sharpe by more than 0.1 | Fails (0.019) |
+| H2: event-driven vs vectorized engine | Holds (gap 0) |
+| H3: circuit days above 0 (20% band, placeholder) | Fails (0 days) |
+| One-day fill delay | 0.204 |
+Costs, not borrow, take most of the Sharpe. The circuit count is a lower bound
+(close-to-close data only). The pre-registered decisions were committed before the run.
 
 ## Leakage museum
 Four common ways a signal can use the future, measured on 50 random zero-drift
@@ -84,7 +95,7 @@ pip install -e ".[dev]"
 python scripts/freeze.py        # download, validate, save, write data_manifest.yaml
 python scripts/verify_data.py   # check the data file still matches its hash
 python scripts/tearsheet.py     # print the results above
-pytest                          # 56 tests
+pytest                          # 93 tests
 ```
 
 ## Limitations (please read)

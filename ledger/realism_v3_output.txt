@@ -1,0 +1,9 @@
+beta 0.4694 alpha 3.4647
+gross Sharpe        0.573
+net, no borrow      0.309
+net, borrow 0.5%    0.290   maxDD -0.141
+delay-1 net         0.204   maxDD -0.114
+H1 Sharpe cut       0.0191  -> FAILS
+H2 real-data gap    0.00e+00
+H3 circuit days     0  -> FAILS
+circuit dates       []

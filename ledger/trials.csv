@@ -1,3 +1,6 @@
 date,strategy,window,entry,exit,sharpe_before_costs,sharpe_after_costs,max_drawdown,notes
 2026-12-09,zscore_mean_reversion,20,-1.0,0.0,0.298,0.185,-0.377,5-stock equal-weight portfolio 2020-2025 after Indian delivery costs
 2026-12-17,pairs_bh_v2,30,1.5,0.0,,,,"single look, 703 tested, 0 selected under BH q=0.05, verdict NO PAIRS"
+2026-12-17,pair_forced_hdfc_icici_borrow0,30,1.5,0.0,0.573,0.309,,forced pair not a finding 2023-2025 beta fitted 2020-2022 after trading costs no borrow
+2026-12-17,pair_forced_hdfc_icici_borrow0.005,30,1.5,0.0,0.573,0.290,-0.141,forced pair not a finding 2023-2025 borrow 0.5%/yr placeholder
+2026-12-17,pair_forced_hdfc_icici_delay1,30,1.5,0.0,,0.204,-0.114,forced pair not a finding 2023-2025 one-day fill delay with borrow
