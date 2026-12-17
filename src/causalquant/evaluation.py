@@ -1,8 +1,11 @@
+from itertools import combinations, product
+
 import numpy as np
 import pandas as pd
 from scipy.stats import norm
 
 from causalquant.backtest import net_returns, portfolio_returns, sharpe, strategy_returns
+from causalquant.signals import zscore_positions
 
 
 def bootstrap_sharpe_ci(returns, n=1000, block=20):
@@ -120,3 +123,63 @@ def cost_curve(prices, positions, costs=None):
         # append {"cost_bps": bps, "sharpe": sharpe_value}
         rows.append({"cost_bps": bps, "sharpe": sharpe_value})
     return pd.DataFrame(rows)
+
+
+GRID = sorted(product((10, 20, 30), (-1.5, -1.0, -0.5), (0.0, 0.5)))  # 18 settings
+
+
+def grid_returns(prices, grid=GRID):
+    """Net portfolio returns of every setting. Columns are 0..17 , same order as grid"""
+    cols = {}
+    for i, (w, e, x) in enumerate(grid):
+        pos = prices.apply(lambda c, w=w, e=e, x=x: zscore_positions(c, window=w, entry=e, exit_=x))
+        cols[i] = portfolio_returns(prices, pos)
+
+    return pd.DataFrame(cols)
+
+
+def _blocks(n, k):
+    return np.linspace(0, n, k + 1).astype(int)  # block j is rows b[j]:b[j+1]
+
+
+def walk_forward_fit(rets, n_blocks=6, embargo=30):
+    """Expanding walk-forward. Fold i trains on blocks 0..i-1, tests on block i.
+
+    Returns (stitched test returns, list of picked column numbers).
+    """
+    b = _blocks(len(rets), n_blocks)
+    parts, picks = [], []
+    for i in range(1, n_blocks):
+        train = rets.iloc[: max(b[i] - embargo, 0)]  # last `embargo` days are ignored
+        best = train.apply(sharpe).idxmax()  # ties go to the earliest column
+        picks.append(best)
+        parts.append(rets.iloc[b[i] : b[i + 1]][best])
+    return pd.concat(parts), picks
+
+
+def purged_kfold_picks(rets, n_blocks=6, embargo=30):
+    """Test each block once. Training drops days within `embargo` of the test block."""
+    b = _blocks(len(rets), n_blocks)
+    rows = []
+    for j in range(n_blocks):
+        keep = np.ones(len(rets), dtype=bool)
+        keep[max(b[j] - embargo, 0) : min(b[j + 1] + embargo, len(rets))] = False
+        best = rets[keep].apply(sharpe).idxmax()
+        rows.append({"pick": best, "test_sharpe": sharpe(rets.iloc[b[j] : b[j + 1]][best])})
+    return pd.DataFrame(rows)
+
+
+def pbo(rets, n_blocks=8):
+    """CSCV (Bailey et al. 2014): share of splits where the in-sample winner
+    ranks at or below the median out-of-sample."""
+    b = _blocks(len(rets), n_blocks)
+    blocks = [np.arange(b[i], b[i + 1]) for i in range(n_blocks)]
+    bad = total = 0
+    for ins in combinations(range(n_blocks), n_blocks // 2):
+        outs = [i for i in range(n_blocks) if i not in ins]
+        is_sr = rets.iloc[np.concatenate([blocks[i] for i in ins])].apply(sharpe)
+        oos_sr = rets.iloc[np.concatenate([blocks[i] for i in outs])].apply(sharpe)
+        omega = oos_sr.rank()[is_sr.idxmax()] / (len(oos_sr) + 1)
+        bad += omega <= 0.5
+        total += 1
+    return bad / total
