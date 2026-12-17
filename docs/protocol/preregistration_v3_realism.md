@@ -39,3 +39,15 @@ A failed hypothesis is reported as a failed hypothesis. No threshold is changed 
 - Borrow rate and circuit band are assumptions, not measured values.
 - The event-driven engine is only as honest as the order rules written for it.
 - Survivorship bias from the 38-stock universe remains.
+
+## Decisions fixed before the run (2026-12-17)
+- H1 object: forced pair HDFCBANK.NS / ICICIBANK.NS, not a finding. Beta and alpha
+  fitted by ols_hedge on 2020-01-01 to 2022-12-31 only. pair_positions defaults
+  (window 30, entry 1.5, exit 0.0). Test period 2023-01-01 to 2025-12-30.
+- H1 measure: Sharpe with borrow 0 minus Sharpe with borrow 0.5%/yr, both after
+  trading costs. H1 holds if the difference is above 0.1.
+- H3 measure: circuit_days on all 38 v2 stocks, band 20%, test period. Holds if count > 0.
+  Close-to-close only, so the count is a lower bound.
+- Extra, descriptive only: pair Sharpe with a 1-day fill delay.
+- One run. Output saved to ledger/realism_v3_output.txt. No rerun, no setting changes.
+- Borrow 0.5%/yr and band 20% are placeholders, not measured.
