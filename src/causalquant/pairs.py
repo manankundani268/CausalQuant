@@ -34,7 +34,31 @@ def pair_returns(a, b, beta, positions):
     ra = a.pct_change()
     rb = b.pct_change()
     total = a + beta * b
-    wa = a / total
-    wb = (beta * b) / total
+    wa = (a / total).shift(1)
+    wb = ((beta * b) / total).shift(1)
     gross = positions.shift(1) * (wa * ra - wb * rb)
     return gross.dropna()
+
+
+def pair_net_returns(a, b, beta, positions, buy_cost=0.0012, sell_cost=0.0010, borrow=0.005):
+    """Pair returns after per-leg costs and short-leg borrow, same weights as pair_returns.
+
+    Leg weights known at the decision close: A gets +wa, B gets -wb. Borrow is a yearly
+    rate (placeholder 0.5%, not measured). Costs are charged on every change in a leg's
+    weight, so daily weight drift counts as rebalancing.
+    """
+    if not (a.index.equals(b.index) and a.index.equals(positions.index)):
+        raise ValueError("a, b and positions must have the same index")
+
+    total = a + beta * b
+    wa = (positions * a / total).shift(1).fillna(0.0)
+    wb = -(positions * beta * b / total).shift(1).fillna(0.0)
+    gross = wa * a.pct_change() + wb * b.pct_change()
+
+    cost = pd.Series(0.0, index=a.index)
+    for w in (wa, wb):
+        change = w.diff().fillna(0.0)
+        cost += change.clip(lower=0) * buy_cost + (-change).clip(lower=0) * sell_cost
+        cost += (-w).clip(lower=0) * borrow / 252
+
+    return (gross - cost).iloc[1:]
