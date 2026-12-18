@@ -5,9 +5,7 @@ be leakage-proof and honestly evaluated: the question is not "can I make a
 backtest look good?" but "is the result real?"
 
 ## Status
-v0.3: Parts 1 to 6 complete in code (data, backtest engine, signals, honest
-evaluation, pairs on 38 stocks, realism checks). Pairs found no pairs under the
-pre-registered rule. Next: Part 7 (real walk-forward, purged CV, v2 tag).
+v0.4: Parts 1 to 7 complete. Next: ML on top of the same honest evaluation.
 
 ## Headline result
 A 20-day z-score mean-reversion strategy on 5 NSE stocks does **not** have an edge.
@@ -45,7 +43,7 @@ by luck alone. BH removed all of them, which is the correction doing its job. It
 also means the five-stock result is not a fair test of pairs trading in general. The
 38-stock universe is larger but still drawn from today's large companies (survivorship bias).
 
-The pairs selection run has no trading-period Sharpe, so it is excluded from the trial count in tearsheet.py. The ledger also holds three Part 6 rows (a forced pair), so the v1 Deflated Sharpe now uses 4 trials. Those trials are a different strategy, so that DSR is not a clean multiple-testing correction of the z-score result.
+The pairs selection run has no trading-period Sharpe, so it is excluded from the trial count in tearsheet.py. The ledger now counts 23 trials: the v1 row, three Part 6 rows (a forced pair), 18 Part 7 grid rows and one overlay row. These include other strategies, so the v1 Deflated Sharpe (0.394) is a penalty for how much I tried, not a clean multiple-testing correction of the z-score result.
 
 ## Part 6: realism checks (single run, 2023-2025)
 Forced pair HDFCBANK/ICICIBANK (not a finding; Part 5 selected no pairs).
@@ -58,6 +56,29 @@ Forced pair HDFCBANK/ICICIBANK (not a finding; Part 5 selected no pairs).
 | One-day fill delay | 0.204 |
 Costs, not borrow, take most of the Sharpe. The circuit count is a lower bound
 (close-to-close data only). The pre-registered decisions were committed before the run.
+
+## Part 7: fit on the past, test on the next block
+Pre-registered in `docs/protocol/preregistration_v4.md` before any run. 18 settings
+(windows 10/20/30, entries -0.5/-1.0/-1.5, exits 0.0/0.5), development period
+2020-2022 only, 6 blocks, expanding walk-forward, purged k-fold, PBO.
+
+| Measure | Value |
+|---|---|
+| Walk-forward Sharpe after costs (622 days) | 0.635 |
+| 95% bootstrap interval | [-0.369, 1.656] |
+| Buy-and-hold Sharpe, same days | 1.709 |
+| PBO | 0.529 |
+| Deflated Sharpe of the v1 z-score result (23 trials) | 0.394 |
+| Verdict | NO EDGE |
+
+All three pass rules failed. The five folds chose four different settings. The
+benchmark is high because the stitched days skip the 2020 crash and cover a
+recovery, so 1.709 is not comparable to the 0.888 in v1. A risk overlay (vol
+targeting, drawdown stop) gave Sharpe 0.495 and was reported as descriptive only.
+
+The tearsheet's walk-forward Sharpe of 0.720 comes from the older walk-forward, which
+fits nothing. The Part 7 number (0.635) is the one with fitting. The 18 ledger rows
+and the overlay row were written by the run script, not by hand (changes ADR 0004).
 
 ## Leakage museum
 Four common ways a signal can use the future, measured on 50 random zero-drift
@@ -82,6 +103,11 @@ all four.
 - `evaluation.py`: bootstrap interval, Deflated Sharpe Ratio, walk-forward,
   random-strategy null model, cost curve.
 - `scripts/tearsheet.py`: prints all results on one page.
+- `pairs.py`, `realism.py`, `engine_events.py`: pair trading with costs and borrow, circuit
+  and fill-delay checks, and an independent day-by-day engine used as a cross-check.
+- `evaluation.py` also has `grid_returns`, `walk_forward_fit`, `purged_kfold_picks`, `pbo`.
+- `backtest.py` also has `risk_overlay` (vol targeting, drawdown stop; past returns only).
+- `scripts/run_walkforward_v4.py`: the one real Part 7 run (refuses to run twice).
 
 ## Setup
 ```
@@ -95,7 +121,7 @@ pip install -e ".[dev]"
 python scripts/freeze.py        # download, validate, save, write data_manifest.yaml
 python scripts/verify_data.py   # check the data file still matches its hash
 python scripts/tearsheet.py     # print the results above
-pytest                          # 93 tests
+pytest                          # 105 tests
 ```
 
 ## Limitations (please read)
@@ -107,9 +133,8 @@ pytest                          # 93 tests
 - **Walk-forward is weak.** The strategy has nothing fitted on the training
   window, so the walk-forward result (0.72) only drops the first period, which
   includes the 2020 crash. It is not evidence of an edge.
-- **The Deflated Sharpe has one trial.** With a single attempt in the trial
-  ledger it equals the probability that the Sharpe is above zero. It becomes a
-  real correction as more settings are tried.
+- **The Deflated Sharpe is only roughly corrected.** It counts 23 ledger trials, but
+  they span different strategies and settings, so treat 0.394 as a penalty, not an exact figure.
 - **The random baseline is not a perfect match.** Random strategies use +1 and -1,
   while the strategy is long-only, so part of "beats 82% of random" is the stocks'
   uptrend.
@@ -120,3 +145,13 @@ pytest                          # 93 tests
   pre-registered null result, not proof that no pair in the Indian market is
   cointegrated. Shorting is also not modelled yet (delivery trading cannot short),
   so even a selected pair could not be traded as tested.
+- **PBO 0.529 is close to the line.** With 70 overlapping splits it means "no evidence
+  that picking the best setting helps", not "proven overfit".
+- **The grid was chosen after v1.** Even 18 settings carry my earlier knowledge.
+- **About 620 test days.** The Sharpe standard error is near 0.6, so this test cannot
+  prove an edge.
+- **The overlay ignores resizing costs** and the 23rd ledger row (the overlay) counts
+  as a trial, so the Deflated Sharpe is still not a clean correction.
+- **2023-2025 has been seen.** The z-score strategy ran on it in v1, and the Part 6
+  forced pair ran on it too. Part 7 fitting never touched it, but it is not a clean
+  holdout for any strategy I have built so far.
