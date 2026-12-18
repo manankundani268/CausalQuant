@@ -4,3 +4,22 @@ date,strategy,window,entry,exit,sharpe_before_costs,sharpe_after_costs,max_drawd
 2026-12-17,pair_forced_hdfc_icici_borrow0,30,1.5,0.0,0.573,0.309,,forced pair not a finding 2023-2025 beta fitted 2020-2022 after trading costs no borrow
 2026-12-17,pair_forced_hdfc_icici_borrow0.005,30,1.5,0.0,0.573,0.290,-0.141,forced pair not a finding 2023-2025 borrow 0.5%/yr placeholder
 2026-12-17,pair_forced_hdfc_icici_delay1,30,1.5,0.0,,0.204,-0.114,forced pair not a finding 2023-2025 one-day fill delay with borrow
+2026-12-19,zscore_grid_v4,10,-1.5,0.0,,-0.054,-0.386,dev 2020-2022 full-period net 5-stock EW
+2026-12-19,zscore_grid_v4,10,-1.5,0.5,,0.040,-0.386,dev 2020-2022 full-period net 5-stock EW
+2026-12-19,zscore_grid_v4,10,-1.0,0.0,,-0.091,-0.389,dev 2020-2022 full-period net 5-stock EW
+2026-12-19,zscore_grid_v4,10,-1.0,0.5,,-0.066,-0.389,dev 2020-2022 full-period net 5-stock EW
+2026-12-19,zscore_grid_v4,10,-0.5,0.0,,-0.172,-0.388,dev 2020-2022 full-period net 5-stock EW
+2026-12-19,zscore_grid_v4,10,-0.5,0.5,,-0.074,-0.388,dev 2020-2022 full-period net 5-stock EW
+2026-12-19,zscore_grid_v4,20,-1.5,0.0,,0.094,-0.370,dev 2020-2022 full-period net 5-stock EW
+2026-12-19,zscore_grid_v4,20,-1.5,0.5,,0.142,-0.373,dev 2020-2022 full-period net 5-stock EW
+2026-12-19,zscore_grid_v4,20,-1.0,0.0,,0.045,-0.377,dev 2020-2022 full-period net 5-stock EW
+2026-12-19,zscore_grid_v4,20,-1.0,0.5,,0.131,-0.377,dev 2020-2022 full-period net 5-stock EW
+2026-12-19,zscore_grid_v4,20,-0.5,0.0,,0.051,-0.386,dev 2020-2022 full-period net 5-stock EW
+2026-12-19,zscore_grid_v4,20,-0.5,0.5,,0.203,-0.386,dev 2020-2022 full-period net 5-stock EW
+2026-12-19,zscore_grid_v4,30,-1.5,0.0,,0.152,-0.370,dev 2020-2022 full-period net 5-stock EW
+2026-12-19,zscore_grid_v4,30,-1.5,0.5,,0.236,-0.370,dev 2020-2022 full-period net 5-stock EW
+2026-12-19,zscore_grid_v4,30,-1.0,0.0,,0.058,-0.377,dev 2020-2022 full-period net 5-stock EW
+2026-12-19,zscore_grid_v4,30,-1.0,0.5,,0.142,-0.377,dev 2020-2022 full-period net 5-stock EW
+2026-12-19,zscore_grid_v4,30,-0.5,0.0,,0.018,-0.381,dev 2020-2022 full-period net 5-stock EW
+2026-12-19,zscore_grid_v4,30,-0.5,0.5,,0.146,-0.383,dev 2020-2022 full-period net 5-stock EW
+2026-12-19,wf_risk_overlay_v4,,,,,0.495,-0.101,descriptive only target vol 10pct stop 15pct cooldown 20
