@@ -1,3 +1,4 @@
+import numpy as np
 import pandas as pd
 
 
@@ -72,3 +73,31 @@ def portfolio_returns(prices, positions, buy_cost=0.0012, sell_cost=0.0010):
     if list(prices.columns) != list(positions.columns):
         raise ValueError("prices and positions must have the same columns")
     return net_returns(prices, positions, buy_cost, sell_cost).mean(axis=1)
+
+
+def risk_overlay(returns, target_vol=0.10, window=20, max_dd=0.15, cooldown=20, cap=1.0):
+    """Scale daily returns by a multiplier decided from PAST returns only.
+
+    Day t uses returns up to day t-1. No history yet means no scaling (multiplier = cap).
+    Drawdown stop: after equity falls max_dd below its peak, stay flat for `cooldown` days,
+    then reset the peak. Ignores the cost of changing size (flatters the result).
+    """
+    r = returns.to_numpy(dtype=float)
+    vol = pd.Series(r).rolling(window).std().to_numpy() * 252**0.5
+    out = np.zeros(len(r))
+    equity, peak, flat_left = 1.0, 1.0, 0
+    for t in range(len(r)):
+        if flat_left > 0:
+            scale = 0.0
+            flat_left -= 1
+            if flat_left == 0:
+                peak = equity
+        else:
+            v = vol[t - 1] if t > 0 else np.nan
+            scale = cap if (np.isnan(v) or v == 0) else min(target_vol / v, cap)
+        out[t] = scale * r[t]
+        equity *= 1 + out[t]
+        peak = max(peak, equity)
+        if flat_left == 0 and equity / peak - 1 < -max_dd:
+            flat_left = cooldown
+    return pd.Series(out, index=returns.index)

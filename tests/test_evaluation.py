@@ -131,3 +131,14 @@ def test_pbo_is_zero_when_one_setting_is_truly_better():
 
 def test_pbo_is_near_half_on_pure_noise():
     assert 0.2 < pbo(make_rets(n=800)) < 0.8
+
+
+def test_null_model_is_reproducible():
+    prices = pd.Series(
+        100 * (1 + pd.Series(np.random.default_rng(0).normal(0, 0.01, 300))).cumprod().values,
+        index=pd.date_range("2020-01-01", periods=300, freq="B"),
+    )
+    fn = lambda p: pd.Series(1.0, index=p.index)
+    a, _, _ = null_model_sharpe(prices, fn, n=50)
+    b, _, _ = null_model_sharpe(prices, fn, n=50)
+    assert (a == b).all()

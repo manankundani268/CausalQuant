@@ -85,7 +85,6 @@ def walk_forward(prices, positions_fn, n_splits=5):
 def null_model_sharpe(prices, positions_fn, n=500, seed=0):
     rng = np.random.default_rng(seed)  # keep the generator
     p = prices.iloc[:, 0] if isinstance(prices, pd.DataFrame) else prices
-    rand_pos = rng.choice([-1.0, 1.0], len(p))  # use it here
     pos = positions_fn(p)
     returns = strategy_returns(p, pos)
     # 1. real strategy Sharpe
@@ -94,7 +93,7 @@ def null_model_sharpe(prices, positions_fn, n=500, seed=0):
     # 2. random ±1 Sharpe n times
     null_sharpes = []
     for _ in range(n):
-        rand_pos = np.random.choice([-1, 1], len(p))
+        rand_pos = rng.choice([-1, 1], len(p))
         s = sharpe(strategy_returns(p, pd.Series(rand_pos, index=p.index)))
         null_sharpes.append(s)
 

@@ -151,3 +151,36 @@ def test_changing_a_decision_never_changes_earlier_returns():
         r_changed = net_returns(p, changed)
         day = p.index[t]
         assert r_base.loc[:day].equals(r_changed.loc[:day])
+
+
+def noise(sd, n=120, seed=0):
+    rng = np.random.default_rng(seed)
+    idx = pd.date_range("2024-01-01", periods=n, freq="B")
+    return pd.Series(rng.normal(0, sd, n), index=idx)
+
+
+def test_overlay_never_uses_the_future():
+    r = noise(0.02)
+    changed = r.copy()
+    changed.iloc[60:] = noise(0.05, seed=9).iloc[60:]
+    assert np.allclose(risk_overlay(r).iloc[:60], risk_overlay(changed).iloc[:60])
+
+
+def test_overlay_leaves_calm_returns_alone():
+    r = noise(0.001)
+    assert np.allclose(risk_overlay(r, max_dd=0.99), r)
+
+
+def test_overlay_shrinks_wild_returns():
+    r = noise(0.03)
+    out = risk_overlay(r, max_dd=0.99)
+    assert out.iloc[40:].std() < 0.5 * r.iloc[40:].std()
+
+
+def test_drawdown_stop_goes_flat_then_resumes():
+    idx = pd.date_range("2024-01-01", periods=70, freq="B")
+    r = pd.Series([-0.05] * 10 + [0.01] * 60, index=idx)
+    out = risk_overlay(r, max_dd=0.15, cooldown=5)
+    assert out.iloc[3] == -0.05  # 4th loss: equity is 18.5% below peak, stop triggers
+    assert (out.iloc[4:9] == 0).all()  # flat for the cooldown
+    assert out.iloc[9] != 0  # trading again
