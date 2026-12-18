@@ -71,3 +71,14 @@ drop for that reason, and that is intended.
 - The strategy is long-only and lost to buy-and-hold in v1. A fit can pick
   the setting that suits the 2020 crash.
 - 5 stocks chosen today: survivorship bias.
+
+## Decisions fixed before the run
+- The risk overlay (target vol 10%, 20-day window, 15% drawdown stop, 20-day
+  cooldown, cap 1.0) is reported as a DESCRIPTIVE line only. It does not
+  affect the verdict. It ignores the cost of resizing, which flatters it.
+- The run script appends the ledger rows itself: 18 grid rows plus 1 overlay
+  row, so the trial count goes from 4 to 23. This replaces "about 22" above and
+  is a change from "add rows by hand" in ADR 0004.
+- sharpe_before_costs is left empty in the 19 new rows.
+- The script refuses to run if its output file exists. It runs once.
+- No setting, fold, metric or threshold changes after seeing the output.
