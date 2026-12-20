@@ -80,3 +80,22 @@ itself, refuses to run if its output file exists, and runs once.
 - The fixed model and the 1.5 x vol barrier are my choices, made after
   seeing v1 to v4, so they carry earlier knowledge.
 - The v2 parquet is gitignored, so others cannot verify the hash.
+
+
+## Decisions fixed before the run
+- Features and labels are built from prices up to 2022-12-31 only. The last 10
+  dev days have no label.
+- Arm B candidates: days when the z-score rule (20, -1.0, 0.0) is holding a
+  position in that stock (entry or hold). The model trains and predicts on candidate
+  rows only. Arm B is descriptive and does not affect the verdict.
+- Stitched returns run from the first test day (start of block 2) to the last dev
+  day. The first test day earns from a flat position. Buy-and-hold and the
+  z-score rule are cut to exactly the same days.
+- Shuffled-label control: 50 runs, shuffle_seed 0 to 49. The threshold is
+  numpy percentile 95 of those 50 Sharpes (linear interpolation).
+- The script checks the v2 data hash against its manifest before doing anything.
+- Ledger rows (empty window, entry, exit and sharpe_before_costs): gbm_arm_a_v5
+  and gbm_meta_arm_b_v5, with sharpe_after_costs and max_drawdown.
+- The script writes ledger/ml_v5_output.txt first, refuses to run if it exists,
+  and runs once. No feature, label, model, margin or block count changes after
+  seeing the output.
