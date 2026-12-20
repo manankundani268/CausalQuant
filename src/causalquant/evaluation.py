@@ -6,6 +6,7 @@ from scipy.stats import norm
 from sklearn.ensemble import GradientBoostingClassifier
 
 from causalquant.backtest import net_returns, portfolio_returns, sharpe, strategy_returns
+from causalquant.models import fit_predict_proba
 from causalquant.signals import zscore_positions
 
 
@@ -233,3 +234,49 @@ def ml_walk_forward(
         for date, tick in data.loc[test].index[p > y.mean() + margin]:
             positions.at[date, tick] = 1.0
     return positions
+
+
+def seq_walk_forward(
+    data,
+    windows,
+    dates,
+    kind,
+    n_blocks=6,
+    embargo=10,
+    margin=0.05,
+    seed=0,
+    shuffle_seed=None,
+    epochs=20,
+):
+    """Same folds, purge and trading rule as ml_walk_forward, but a net reads the windows.
+
+    windows: array (len(data), 20, 2), rows in the same order as data. Rows with a NaN
+    window are never trained on and never held.
+    """
+    if len(windows) != len(data):
+        raise ValueError("windows and data must have the same rows")
+    b = _blocks(len(dates), n_blocks)
+    tickers = data.index.get_level_values("ticker").unique()
+    positions = pd.DataFrame(0.0, index=dates, columns=tickers)
+    rng = np.random.default_rng(shuffle_seed) if shuffle_seed is not None else None
+    d = data.index.get_level_values("date")
+    ok = ~np.isnan(windows).any(axis=(1, 2))
+    has_label = data["label"].notna().to_numpy()
+    for i in range(1, n_blocks):
+        train = purged_train_index(data, dates, b[i], embargo) & ok & has_label
+        test = (d >= dates[b[i]]) & (d <= dates[b[i + 1] - 1]) & ok
+        y = data.loc[train, "label"].to_numpy()
+        if len(np.unique(y)) < 2 or not test.any():
+            continue  # nothing to learn from: stay flat
+        if rng is not None:
+            y = rng.permutation(y)
+        p = fit_predict_proba(kind, windows[train], y, windows[test], seed=seed, epochs=epochs)
+        for date, tick in data.loc[test].index[p > y.mean() + margin]:
+            positions.at[date, tick] = 1.0
+    return positions
+
+
+def exposure(positions, start=None):
+    """(share of stock-days held, share of days with at least one position)."""
+    held = (positions.loc[start:] if start is not None else positions).to_numpy() > 0
+    return float(held.mean()), float(held.any(axis=1).mean())

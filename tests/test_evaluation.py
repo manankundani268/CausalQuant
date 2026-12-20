@@ -1,5 +1,6 @@
 import numpy as np
 import pandas as pd
+import pytest
 
 from causalquant.backtest import portfolio_returns
 from causalquant.evaluation import (
@@ -8,12 +9,14 @@ from causalquant.evaluation import (
     bootstrap_sharpe_ci,
     cost_curve,
     deflated_sharpe,
+    exposure,
     grid_returns,
     ml_walk_forward,
     null_model_sharpe,
     pbo,
     purged_kfold_picks,
     purged_train_index,
+    seq_walk_forward,
     walk_forward,
     walk_forward_fit,
 )
@@ -236,3 +239,70 @@ def test_no_candidates_means_no_positions():
     data, dates = make_ml_data()
     none = pd.Series(False, index=data.index)
     assert (ml_walk_forward(data, dates, candidates=none) == 0).all().all()
+
+
+def make_seq_data(days=300, tickers=4, seed=0):
+    data, dates = make_ml_data(days, tickers, seed)
+    rng = np.random.default_rng(seed + 1)
+    windows = rng.normal(size=(len(data), 20, 2))
+    data["ret1"] = windows[:, -1, 0]
+    data["label"] = (data["ret1"] + rng.normal(0, 0.5, len(data)) > 0).astype(float)
+    return data, windows, dates
+
+
+def safe_gap(data, dates, pos):
+    gap = edge_gap(data, dates, pos)
+    return 0.0 if np.isnan(gap) else gap  # no positions at all counts as no edge
+
+
+@pytest.mark.parametrize("kind", ["lstm", "tcn"])
+def test_nets_find_a_planted_signal_in_the_walk_forward(kind):
+    data, windows, dates = make_seq_data(days=600, tickers=8)
+    pos = seq_walk_forward(data, windows, dates, kind, epochs=40)
+    assert (pos.loc[: dates[blocks_of(dates)[1] - 1]] == 0).all().all()
+    assert edge_gap(data, dates, pos) > 0.3
+
+
+def test_shuffled_labels_kill_the_net_signal():
+    data, windows, dates = make_seq_data(days=600, tickers=8)
+    pos = seq_walk_forward(data, windows, dates, "tcn", shuffle_seed=0, epochs=10)
+    assert abs(safe_gap(data, dates, pos)) < 0.3
+
+
+def test_seq_positions_ignore_the_future():
+    data, windows, dates = make_seq_data()
+    b = blocks_of(dates)
+    pos = seq_walk_forward(data, windows, dates, "tcn", epochs=3)
+    late = data.index.get_level_values("date") >= dates[b[4]]
+    rng = np.random.default_rng(9)
+    w2, d2 = windows.copy(), data.copy()
+    w2[late] = rng.normal(size=(late.sum(), 20, 2))
+    d2.loc[late, "label"] = rng.integers(0, 2, late.sum()).astype(float)
+    pos2 = seq_walk_forward(d2, w2, dates, "tcn", epochs=3)
+    pd.testing.assert_frame_equal(pos.loc[: dates[b[4] - 1]], pos2.loc[: dates[b[4] - 1]])
+
+
+def test_seq_run_is_reproducible():
+    data, windows, dates = make_seq_data()
+    a = seq_walk_forward(data, windows, dates, "tcn", shuffle_seed=3, epochs=3)
+    b = seq_walk_forward(data, windows, dates, "tcn", shuffle_seed=3, epochs=3)
+    pd.testing.assert_frame_equal(a, b)
+
+
+def test_seq_one_class_training_stays_flat():
+    data, windows, dates = make_seq_data()
+    data["label"] = 0.0
+    assert (seq_walk_forward(data, windows, dates, "tcn", epochs=3) == 0).all().all()
+
+
+def test_nan_windows_are_never_held():
+    data, windows, dates = make_seq_data()
+    windows[:60] = np.nan  # first 15 days of every stock are incomplete
+    pos = seq_walk_forward(data, windows, dates, "tcn", epochs=3)
+    assert (pos.iloc[:15] == 0).all().all()
+
+
+def test_exposure_hand_example():
+    pos = pd.DataFrame({"A": [1.0, 0.0, 1.0, 0.0], "B": [0.0, 0.0, 1.0, 0.0]})
+    assert exposure(pos) == (0.375, 0.5)
+    assert exposure(pos, start=2) == (0.5, 0.5)
