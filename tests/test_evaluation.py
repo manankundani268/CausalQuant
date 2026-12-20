@@ -3,14 +3,17 @@ import pandas as pd
 
 from causalquant.backtest import portfolio_returns
 from causalquant.evaluation import (
+    FEATURES,
     GRID,
     bootstrap_sharpe_ci,
     cost_curve,
     deflated_sharpe,
     grid_returns,
+    ml_walk_forward,
     null_model_sharpe,
     pbo,
     purged_kfold_picks,
+    purged_train_index,
     walk_forward,
     walk_forward_fit,
 )
@@ -142,3 +145,94 @@ def test_null_model_is_reproducible():
     a, _, _ = null_model_sharpe(prices, fn, n=50)
     b, _, _ = null_model_sharpe(prices, fn, n=50)
     assert (a == b).all()
+
+
+def make_ml_data(days=300, tickers=4, seed=0, signal=True):
+    rng = np.random.default_rng(seed)
+    dates = pd.bdate_range("2020-01-01", periods=days)
+    idx = pd.MultiIndex.from_product(
+        [dates, [f"S{i}" for i in range(tickers)]], names=["date", "ticker"]
+    )
+    data = pd.DataFrame(rng.normal(size=(len(idx), 5)), index=idx, columns=FEATURES)
+    if signal:
+        data["label"] = (data["ret1"] + rng.normal(0, 0.5, len(idx)) > 0).astype(float)
+    else:
+        data["label"] = rng.integers(0, 2, len(idx)).astype(float)
+    day_no = np.repeat(np.arange(days), tickers)
+    data["t1"] = dates[np.minimum(day_no + 3, days - 1)]
+    return data, dates
+
+
+def blocks_of(dates):
+    return np.linspace(0, len(dates), 7).astype(int)
+
+
+def edge_gap(data, dates, pos):
+    """Mean ret1 on held rows minus not-held rows, test period only."""
+    held = (pos.stack().reindex(data.index) == 1).to_numpy()
+    live = data.index.get_level_values("date") >= dates[blocks_of(dates)[1]]
+    r = data["ret1"]
+    return r[live & held].mean() - r[live & ~held].mean()
+
+
+def test_purge_drops_labels_that_reach_the_test_block():
+    data, dates = make_ml_data()
+    b = blocks_of(dates)
+    keep = purged_train_index(data, dates, b[3], embargo=10)
+    kept = data[keep]
+    d = data.index.get_level_values("date")
+    assert keep.sum() > 0
+    assert keep.sum() < (d < dates[b[3]]).sum()  # something was removed
+    assert (kept["t1"] < dates[b[3]]).all()
+    assert (kept.index.get_level_values("date") < dates[b[3] - 10]).all()
+
+
+def test_no_positions_before_the_first_test_block():
+    data, dates = make_ml_data()
+    pos = ml_walk_forward(data, dates)
+    assert (pos.loc[: dates[blocks_of(dates)[1] - 1]] == 0).all().all()
+    assert (pos.to_numpy() == 1).any()
+
+
+def test_ml_positions_ignore_the_future():
+    data, dates = make_ml_data()
+    b = blocks_of(dates)
+    pos = ml_walk_forward(data, dates)
+    changed = data.copy()
+    late = changed.index.get_level_values("date") >= dates[b[4]]
+    rng = np.random.default_rng(5)
+    changed.loc[late, FEATURES] = rng.normal(size=(late.sum(), 5))
+    changed.loc[late, "label"] = rng.integers(0, 2, late.sum()).astype(float)
+    pos2 = ml_walk_forward(changed, dates)
+    cut = dates[b[4] - 1]
+    pd.testing.assert_frame_equal(pos.loc[:cut], pos2.loc[:cut])
+
+
+def test_model_finds_a_planted_signal():
+    data, dates = make_ml_data()
+    assert edge_gap(data, dates, ml_walk_forward(data, dates)) > 0.5
+
+
+def test_shuffled_labels_kill_the_signal():
+    data, dates = make_ml_data()
+    pos = ml_walk_forward(data, dates, shuffle_seed=0)
+    assert abs(edge_gap(data, dates, pos)) < 0.3
+
+
+def test_shuffled_run_is_reproducible():
+    data, dates = make_ml_data()
+    a = ml_walk_forward(data, dates, shuffle_seed=3)
+    b = ml_walk_forward(data, dates, shuffle_seed=3)
+    pd.testing.assert_frame_equal(a, b)
+
+
+def test_one_class_training_stays_flat():
+    data, dates = make_ml_data()
+    data["label"] = 0.0
+    assert (ml_walk_forward(data, dates) == 0).all().all()
+
+
+def test_no_candidates_means_no_positions():
+    data, dates = make_ml_data()
+    none = pd.Series(False, index=data.index)
+    assert (ml_walk_forward(data, dates, candidates=none) == 0).all().all()

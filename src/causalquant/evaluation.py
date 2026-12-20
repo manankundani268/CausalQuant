@@ -3,6 +3,7 @@ from itertools import combinations, product
 import numpy as np
 import pandas as pd
 from scipy.stats import norm
+from sklearn.ensemble import GradientBoostingClassifier
 
 from causalquant.backtest import net_returns, portfolio_returns, sharpe, strategy_returns
 from causalquant.signals import zscore_positions
@@ -182,3 +183,53 @@ def pbo(rets, n_blocks=8):
         bad += omega <= 0.5
         total += 1
     return bad / total
+
+
+FEATURES = ["ret1", "ret5", "ret20", "vol20", "z20"]
+
+
+def purged_train_index(data, dates, block_start, embargo=10):
+    """Rows that are safe to train on before the test block starting at dates[block_start].
+
+    Drops rows whose label ends on or after the test start, and the last `embargo` days.
+    """
+    test_start = dates[block_start]
+    cutoff = dates[max(block_start - embargo, 0)]
+    d = data.index.get_level_values("date")
+    return (d < cutoff) & (data["t1"] < test_start).to_numpy()
+
+
+def ml_walk_forward(
+    data, dates, n_blocks=6, embargo=10, margin=0.05, candidates=None, shuffle_seed=None
+):
+    """Expanding walk-forward with a fixed boosting model. Returns 0/1 positions (dates x tickers).
+
+    data: long table (date, ticker) with FEATURES, label, t1.
+    candidates: optional True/False Series on data's index; only those rows are used (meta-labeling).
+    shuffle_seed: if given, training labels are shuffled (the no-signal control).
+    """
+    b = _blocks(len(dates), n_blocks)
+    tickers = data.index.get_level_values("ticker").unique()
+    positions = pd.DataFrame(0.0, index=dates, columns=tickers)
+    rng = np.random.default_rng(shuffle_seed) if shuffle_seed is not None else None
+    d = data.index.get_level_values("date")
+    usable = data[FEATURES].notna().all(axis=1).to_numpy()
+    if candidates is not None:
+        usable = usable & candidates.reindex(data.index).fillna(False).to_numpy(dtype=bool)
+    has_label = data["label"].notna().to_numpy()
+    for i in range(1, n_blocks):
+        train = purged_train_index(data, dates, b[i], embargo) & usable & has_label
+        test = (d >= dates[b[i]]) & (d <= dates[b[i + 1] - 1]) & usable
+        y = data.loc[train, "label"].to_numpy()
+        if len(np.unique(y)) < 2 or not test.any():
+            continue  # nothing to learn from: stay flat
+        if rng is not None:
+            y = rng.permutation(y)
+        model = GradientBoostingClassifier(
+            n_estimators=100, max_depth=3, learning_rate=0.05, random_state=0
+        )
+        model.fit(data.loc[train, FEATURES], y)
+        p = model.predict_proba(data.loc[test, FEATURES])[:, 1]
+        for date, tick in data.loc[test].index[p > y.mean() + margin]:
+            positions.at[date, tick] = 1.0
+    return positions
