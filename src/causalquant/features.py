@@ -49,3 +49,19 @@ def triple_barrier(prices, vol, horizon=10, mult=1.5):
     t1 = np.where(ends >= 0, days[np.clip(ends, 0, None)], np.datetime64("NaT", "ns"))
     idx = pd.MultiIndex.from_product([prices.index, prices.columns], names=["date", "ticker"])
     return pd.DataFrame({"label": labels.ravel(), "t1": t1.ravel()}, index=idx)
+
+
+def make_windows(prices, length=20):
+    """Array (dates * tickers, length, 2): last `length` days of [ret1, vol20] per row.
+
+    Rows are in the same order as make_features. Row for day t ends at day t.
+    Incomplete windows (the first ~39 days) contain NaN.
+    """
+    n_days, n_tickers = prices.shape
+    out = []
+    for chan in (prices.pct_change(), vol20(prices)):
+        pad = np.full((length - 1, n_tickers), np.nan)  # NaN before day 0
+        padded = np.vstack([pad, chan.to_numpy()])
+        out.append(np.lib.stride_tricks.sliding_window_view(padded, length, axis=0))
+    x = np.stack(out, axis=-1)  # (days, tickers, length, 2)
+    return x.reshape(n_days * n_tickers, length, 2)

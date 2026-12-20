@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from causalquant.features import make_features, triple_barrier, vol20
+from causalquant.features import make_features, make_windows, triple_barrier, vol20
 
 
 def wide_prices(days=200, cols=3, seed=0):
@@ -72,3 +72,36 @@ def test_label_ignores_prices_after_its_t1():
     changed.loc[changed.index > t1, tick] = 1e6  # rewrite the future after t1
     out2 = triple_barrier(changed, vol)
     assert out2.loc[(date, tick), "label"] == out.loc[(date, tick), "label"]
+
+
+def test_windows_shape():
+    assert make_windows(wide_prices()).shape == (200 * 3, 20, 2)
+
+
+def test_windows_last_step_matches_features():
+    prices = wide_prices()
+    f, w = make_features(prices), make_windows(prices)
+    np.testing.assert_allclose(w[:, -1, 0], f["ret1"].to_numpy())
+    np.testing.assert_allclose(w[:, -1, 1], f["vol20"].to_numpy())
+
+
+def test_windows_hold_the_right_days():
+    prices = wide_prices()
+    w = make_windows(prices).reshape(200, 3, 20, 2)
+    r = prices.pct_change().to_numpy()
+    np.testing.assert_allclose(w[50, 1, :, 0], r[31:51, 1])  # days 31..50, ticker 1
+
+
+def test_windows_are_causal():
+    prices = wide_prices()
+    full = make_windows(prices).reshape(200, 3, 20, 2)
+    for t in [40, 100, 150]:
+        chopped = make_windows(prices.iloc[: t + 1]).reshape(t + 1, 3, 20, 2)
+        np.testing.assert_allclose(full[: t + 1], chopped)
+
+
+def test_first_complete_window_is_day_39():
+    w = make_windows(wide_prices()).reshape(200, 3, 20, 2)
+    complete = ~np.isnan(w).any(axis=(2, 3))
+    assert not complete[:39].any()
+    assert complete[39:].all()
