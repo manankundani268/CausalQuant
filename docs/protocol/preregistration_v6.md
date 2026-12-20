@@ -81,3 +81,22 @@ if that file exists, and runs once.
   because a long-only book earns market drift (0.406 in v5).
 - The architectures, window and epochs are my choices, made after v1 to v5.
 - Survivorship bias; the v2 parquet is gitignored, so others cannot verify the hash.
+
+
+## Decisions fixed before the run
+- Windows and features are built from dev prices (to 2022-12-31) only.
+- Run order: (1) boosting Arm A re-run, which must reproduce 1.061 within 0.0005,
+  otherwise the script stops before any net is trained; (2) LSTM, 5 seeds;
+  (3) LSTM, 20 shuffled runs; (4) the same two steps for the TCN.
+- Median seed: the 3rd of the 5 Sharpes sorted ascending. The bootstrap interval
+  uses that seed's return series. All 5 seed Sharpes are printed.
+- Exposure is measured on the stitched test days and printed for the boosting
+  re-run and for the median seed of each net.
+- Shuffled runs: initialisation seed 0, shuffle seeds 0 to 19.
+- Ledger rows (empty window, entry, exit, sharpe_before_costs): lstm_v6 and tcn_v6,
+  each with the median-seed Sharpe after costs and its max drawdown.
+- The script has a --smoke mode (1 seed, 2 shuffled runs, 1 epoch). It prints
+  only timings and "ok", writes no file and no ledger row, and does not count
+  as the run. Real mode writes ledger/seq_v6_output.txt only after everything
+  is computed, refuses to run if it exists, and runs once.
+- No architecture, window, epoch, seed or threshold changes after seeing the output.
