@@ -23,3 +23,5 @@ date,strategy,window,entry,exit,sharpe_before_costs,sharpe_after_costs,max_drawd
 2026-12-19,zscore_grid_v4,30,-0.5,0.0,,0.018,-0.381,dev 2020-2022 full-period net 5-stock EW
 2026-12-19,zscore_grid_v4,30,-0.5,0.5,,0.146,-0.383,dev 2020-2022 full-period net 5-stock EW
 2026-12-19,wf_risk_overlay_v4,,,,,0.495,-0.101,descriptive only target vol 10pct stop 15pct cooldown 20
+2026-12-21,gbm_arm_a_v5,,,,,1.061,-0.034,dev 2020-2022 38 stocks fixed boosting model
+2026-12-21,gbm_meta_arm_b_v5,,,,,0.118,-0.022,descriptive only meta-label on zscore candidates
