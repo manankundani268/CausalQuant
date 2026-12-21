@@ -5,7 +5,7 @@ be leakage-proof and honestly evaluated: the question is not "can I make a
 backtest look good?" but "is the result real?"
 
 ## Status
-v0.5: Parts 1 to 8 complete. Next: sequence models and regimes.
+v0.6: Parts 1 to 9 complete. Next: regimes and conformal prediction.
 
 ## Headline result
 A 20-day z-score mean-reversion strategy on 5 NSE stocks does **not** have an edge.
@@ -43,7 +43,7 @@ by luck alone. BH removed all of them, which is the correction doing its job. It
 also means the five-stock result is not a fair test of pairs trading in general. The
 38-stock universe is larger but still drawn from today's large companies (survivorship bias).
 
-The pairs selection run has no trading-period Sharpe, so it is excluded from the trial count in tearsheet.py. The ledger now counts 25 trials: the v1 row, three Part 6 rows (a forced pair), 18 Part 7 grid rows, one overlay row and two Part 8 rows. These include other strategies, so the v1 Deflated Sharpe (0.239) is a penalty for how much I tried, not a clean multiple-testing correction of the z-score result.
+The pairs selection run has no trading-period Sharpe, so it is excluded from the trial count in tearsheet.py. The ledger now counts 27 trials: the v1 row, three Part 6 rows (a forced pair), 18 Part 7 grid rows, one overlay row, two Part 8 rows and two Part 9 rows. These include other strategies, so the v1 Deflated Sharpe (0.199) is a penalty for how much I tried, not a clean multiple-testing correction of the z-score result.
 
 ## Part 6: realism checks (single run, 2023-2025)
 Forced pair HDFCBANK/ICICIBANK (not a finding; Part 5 selected no pairs).
@@ -92,13 +92,34 @@ Pre-registered in `docs/protocol/preregistration_v5.md` before any ML code. 38 s
 | 95% bootstrap interval | [-0.146, 2.378] |
 | Buy-and-hold Sharpe, same days | 2.009 |
 | Shuffled-label Sharpe: mean / 95th pct / max | 0.406 / 1.029 / 1.520 |
-| Deflated Sharpe of the v1 z-score result (25 trials) | 0.239 |
+| Deflated Sharpe of the v1 z-score result (25 trials, at the time) | 0.239 |
 | Verdict | NO EDGE |
 
 Only the shuffled-label rule passed, by 0.03, and one shuffled run (max 1.520) beat the
 real model. The shuffled runs average 0.406 because a long-only book earns market
 drift, so the floor for "no signal" is not zero. The meta-label arm (descriptive)
 scored 0.118 and the plain z-score rule 0.972 on the same days.
+
+## Part 9: LSTM and TCN under the same rules
+Pre-registered in `docs/protocol/preregistration_v6.md` before any net code. 38 stocks,
+the last 20 days of return and volatility as input, the same labels, purged folds and
+trading rule as Part 8, 5 seeds per net (median reported), 20 shuffled-label runs per net.
+Buy-and-hold Sharpe on the same 623 days: 2.009. Boosting re-run: 1.061.
+
+| Measure | LSTM | TCN |
+|---|---|---|
+| Median-seed Sharpe after costs | 0.666 | -0.239 |
+| Seed Sharpes (range) | -0.133 to 0.998 | -0.308 to 0.351 |
+| 95% bootstrap interval | [-0.583, 1.885] | [-1.000, 0.518] |
+| Shuffled-label Sharpe: mean / 95th pct / max | -0.140 / 0.003 / 0.062 | -0.232 / 0.400 / 0.787 |
+| Exposure: stock-days / days with a position | 17.5% / 90.7% | 9.7% / 79.1% |
+| Verdict | NO EDGE | NO EDGE |
+
+Deflated Sharpe of the v1 z-score result (27 trials): 0.199.
+
+The LSTM passed only the shuffled-label rule; the TCN failed all three. Seed results
+vary widely, so a single seed could tell almost any story. The boosting model holds
+15.5% of stock-days and has a position on 90.7% of days, so these books are thinly invested.
 
 ## Leakage museum
 Four common ways a signal can use the future, measured on 50 random zero-drift
@@ -132,6 +153,9 @@ all four.
 - `evaluation.py` also has `purged_train_index` and `ml_walk_forward` (fixed boosting
   model, purged expanding folds, optional shuffled-label control).
 - `scripts/run_ml_v5.py`: the one real Part 8 run (refuses to run twice).
+- `features.py` also has `make_windows` (causal 20-day windows). `models.py`: LSTM, TCN
+  (left-padded) and one fixed training recipe. `evaluation.py` also has `seq_walk_forward`
+  and `exposure`. `scripts/run_seq_v6.py`: the one real Part 9 run (refuses to run twice).
 
 ## Setup
 ```
@@ -145,7 +169,7 @@ pip install -e ".[dev]"
 python scripts/freeze.py        # download, validate, save, write data_manifest.yaml
 python scripts/verify_data.py   # check the data file still matches its hash
 python scripts/tearsheet.py     # print the results above
-pytest                          # 119 tests
+pytest                          # 142 tests
 ```
 
 ## Limitations (please read)
@@ -157,8 +181,8 @@ pytest                          # 119 tests
 - **The v1 walk-forward is weak (Part 7 adds a fitted one).** The v1 strategy has
   nothing fitted on the training window, so its walk-forward result (0.72) only drops
   the first period, which includes the 2020 crash. It is not evidence of an edge.
-- **The Deflated Sharpe is only roughly corrected.** It counts 25 ledger trials, but
-  they span different strategies and settings, so treat 0.239 as a penalty, not an exact figure.
+- **The Deflated Sharpe is only roughly corrected.** It counts 27 ledger trials, but
+  they span different strategies and settings, so treat 0.199 as a penalty, not an exact figure.
 - **The random baseline is not a perfect match.** Random strategies use +1 and -1,
   while the strategy is long-only, so part of "beats 82% of random" is the stocks'
   uptrend.
@@ -177,10 +201,19 @@ pytest                          # 119 tests
 - **The overlay ignores resizing costs** and the overlay row counts as a trial, so the
   Deflated Sharpe is still not a clean correction.
 - **2023-2025 has been seen.** The z-score strategy ran on it in v1, and the Part 6
-  forced pair ran on it too. Part 7 fitting never touched it, but it is not a clean
-  holdout for any strategy I have built so far, and Part 8 did not touch it.
-- **Part 8 exposure is not printed.** I cannot say how much of the shuffled 0.406 is
-  market drift, or how often the model is in the market.
-- **50 shuffled runs is a coarse test.** At least one beat the real model.
+  forced pair ran on it too. Parts 7 to 9 never touched it, but it is not a clean
+  holdout for any strategy I have built so far.
+- **Exposure of the shuffled controls is not printed.** The real boosting model holds
+  15.5% of stock-days (measured in Part 9). I cannot say how much of Part 8's shuffled
+  0.406 is market drift. The nets' negative shuffled means probably come from near-idle
+  books paying costs, but I did not measure that.
+- **50 shuffled runs (Part 8) and 20 per net (Part 9) are coarse tests.** In Part 8, at
+  least one shuffled run beat the real model.
 - **38 stocks move together.** The effective sample is far smaller than about 28,000 rows.
-- **The Part 8 model settings are my choice**, made after seeing v1 to v4, and were not tuned.
+- **The Part 8 and Part 9 model settings are my choice**, made after seeing earlier parts,
+  and were not tuned.
+- **The Part 9 shuffled control is not like-for-like with Part 8.** Rule 3 means a different
+  thing for nets, so the LSTM's pass on it is weak evidence.
+- **Seed spread is large.** Five seeds is coarse, and I report the median, not the best.
+- **The TCN sees 15 days and the LSTM 20.** I cannot separate architecture from window.
+- **Two architectures were tested.** A pass would have been a hint to replicate, not a finding.
