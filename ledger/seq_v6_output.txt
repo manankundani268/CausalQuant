@@ -1,0 +1,15 @@
+Dev days: 747, stitched test days: 623, stocks: 38
+Benchmark Sharpe (same days): 2.009
+Boosting re-run: Sharpe 1.061, exposure 15.5% of stock-days, 90.7% of days
+LSTM seed Sharpes: [np.float64(0.808), np.float64(0.313), np.float64(0.666), np.float64(-0.133), np.float64(0.998)]
+LSTM median-seed Sharpe: 0.666 (maxDD -4.4%)
+LSTM 95% bootstrap interval: [-0.583, 1.885]
+LSTM shuffled: mean -0.140, 95th pct 0.003, max 0.062
+LSTM exposure: 17.5% of stock-days, 90.7% of days
+LSTM verdict: NO EDGE
+TCN seed Sharpes: [np.float64(-0.308), np.float64(-0.239), np.float64(0.14), np.float64(-0.287), np.float64(0.351)]
+TCN median-seed Sharpe: -0.239 (maxDD -3.2%)
+TCN 95% bootstrap interval: [-1.000, 0.518]
+TCN shuffled: mean -0.232, 95th pct 0.400, max 0.787
+TCN exposure: 9.7% of stock-days, 79.1% of days
+TCN verdict: NO EDGE
