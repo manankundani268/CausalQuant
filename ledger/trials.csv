@@ -27,3 +27,6 @@ date,strategy,window,entry,exit,sharpe_before_costs,sharpe_after_costs,max_drawd
 2026-12-21,gbm_meta_arm_b_v5,,,,,0.118,-0.022,descriptive only meta-label on zscore candidates
 2026-12-21,lstm_v6,,,,,0.666,-0.044,dev 2020-2022 38 stocks 5 seeds median
 2026-12-21,tcn_v6,,,,,-0.239,-0.032,dev 2020-2022 38 stocks 5 seeds median
+2026-12-26,gbm_fit75_arm_b_v7,,,,,-0.114,-0.080,descriptive fit on 75pct of training rows
+2026-12-26,conformal_arm_c_v7,,,,,0.515,-0.027,dev 2020-2022 38 stocks conformal alpha 0.10
+2026-12-26,gbm_calm_only_arm_d_v7,,,,,1.000,-0.034,descriptive flat on stressed days

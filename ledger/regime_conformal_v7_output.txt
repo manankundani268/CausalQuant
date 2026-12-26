@@ -1,0 +1,26 @@
+Dev days: 747, stitched test days: 623, stocks: 38
+Benchmark Sharpe (same days): 2.009
+Stressed share of stitched days: 6.7%
+Arm A Sharpe 1.061 (maxDD -3.4%)
+Arm A exposure: 15.5% of stock-days, 90.7% of days
+Arm B Sharpe -0.114 (maxDD -8.0%)
+Arm B exposure: 16.2% of stock-days, 97.1% of days
+Arm C Sharpe 0.515 (maxDD -2.7%)
+Arm C exposure: 8.8% of stock-days, 85.7% of days
+Arm D Sharpe 1.000 (maxDD -3.4%)
+Arm D exposure: 15.3% of stock-days, 85.9% of days
+Arm C 95% bootstrap interval: [-0.787, 2.014]
+Shuffled Arm C: mean -0.080, 95th pct 0.568
+Shuffled Arm C max 1.191
+Shuffled Arm C mean exposure: 10.3% of stock-days
+  fold 1: n_cal 912, cov0 0.948, cov1 0.937, held 5.4%
+  fold 2: n_cal 2090, cov0 0.887, cov1 0.870, held 10.6%
+  fold 3: n_cal 3268, cov0 0.892, cov1 0.891, held 12.1%
+  fold 4: n_cal 4446, cov0 0.971, cov1 0.808, held 2.7%
+  fold 5: n_cal 5624, cov0 0.863, cov1 0.969, held 13.2%
+Stitched coverage: class 0 0.915, class 1 0.900
+Coverage holds (both within 0.05 of 0.90): True
+Arm A calm Sharpe 1.037 (581 days), stressed 1.716 (42 days)
+Arm C calm Sharpe 0.492 (581 days), stressed 1.082 (42 days)
+Z-score calm Sharpe 0.727 (581 days), stressed 3.092 (42 days)
+Arm C verdict: NO EDGE
