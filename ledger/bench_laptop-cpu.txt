@@ -1,0 +1,31 @@
+Agreement gate passed (numpy, torch).
+Label: laptop-cpu. Python 3.12.10, Windows-11-10.0.26300-SP0
+Processor: AMD64 Family 25 Model 124 Stepping 0, AuthenticAMD
+numpy 2.5.5, pandas 3.1.1
+torch 2.16.0+cpu, cuda available: False
+A. single-asset engine plus Sharpe, median of 5 repeats
+  pandas-loop    n=     1         2.66 ms
+  numpy-batch    n=     1         0.08 ms
+  torch-cpu-f64  n=     1         0.16 ms
+  pandas-loop    n=    10        17.14 ms
+  numpy-batch    n=    10         0.12 ms
+  torch-cpu-f64  n=    10         0.40 ms
+  pandas-loop    n=   100       193.10 ms
+  numpy-batch    n=   100         0.78 ms
+  torch-cpu-f64  n=   100         0.95 ms
+  pandas-loop    n=  1000      1869.32 ms
+  numpy-batch    n=  1000        30.20 ms
+  torch-cpu-f64  n=  1000        11.01 ms
+  numpy-batch    n= 10000       340.62 ms
+  torch-cpu-f64  n= 10000       208.68 ms
+B. null model: n random +1/-1 books on 38 stocks, zero costs
+  pandas-loop    n=   200      1072.01 ms
+  numpy-batch    n=   200       416.57 ms
+  torch-cpu-f64  n=   200       200.66 ms
+  pandas-loop    n=  1000      5661.64 ms
+  numpy-batch    n=  1000      1819.46 ms
+  torch-cpu-f64  n=  1000      1108.97 ms
+  numpy-batch    n=  5000      8918.38 ms
+  torch-cpu-f64  n=  5000      5648.01 ms
+Reproduction on real 5-stock data: batched percentile 82.5
+  (tearsheet printed 82.5; a small gap means the random streams differ)

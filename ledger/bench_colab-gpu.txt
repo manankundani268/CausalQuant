@@ -1,0 +1,126 @@
+
+
+Cloning into 'CausalQuant'...
+remote: Enumerating objects: 504, done.
+remote: Counting objects: 100% (203/203), done.
+remote: Compressing objects: 100% (144/144), done.
+remote: Total 504 (delta 96), reused 148 (delta 47), pack-reused 301 (from 1)
+Receiving objects: 100% (504/504), 144.31 KiB | 5.34 MiB/s, done.
+Resolving deltas: 100% (236/236), done.
+/content/CausalQuant
+  Installing build dependencies ... done
+  Checking if build backend supports build_editable ... done
+  Getting requirements to build editable ... done
+  Preparing editable metadata (pyproject.toml) ... done
+  Building editable for causalquant (pyproject.toml) ... done
+Agreement gate passed (numpy, torch).
+Label: colab-gpu. Python 3.13.18, Linux-6.6.159+-x86_64-with-glibc2.39
+Processor: x86_64
+numpy 2.4.6, pandas 2.2.3
+torch 2.14.1+cu130, cuda available: True
+GPU: Tesla T4
+A. single-asset engine plus Sharpe, median of 5 repeats
+  pandas-loop    n=     1         2.76 ms
+  numpy-batch    n=     1         0.08 ms
+  torch-cpu-f64  n=     1         0.16 ms
+  torch-gpu-f64  n=     1         0.44 ms
+  torch-gpu-f64+xfer n=     1         0.59 ms
+  torch-gpu-f32  n=     1         0.47 ms
+  torch-gpu-f32+xfer n=     1         0.55 ms
+  pandas-loop    n=    10        26.41 ms
+  numpy-batch    n=    10         0.14 ms
+  torch-cpu-f64  n=    10         0.27 ms
+  torch-gpu-f64  n=    10         0.49 ms
+  torch-gpu-f64+xfer n=    10         0.62 ms
+  torch-gpu-f32  n=    10         0.55 ms
+  torch-gpu-f32+xfer n=    10         0.78 ms
+  pandas-loop    n=   100       274.61 ms
+  numpy-batch    n=   100         1.93 ms
+  torch-cpu-f64  n=   100         1.91 ms
+  torch-gpu-f64  n=   100         0.88 ms
+  torch-gpu-f64+xfer n=   100         1.14 ms
+  torch-gpu-f32  n=   100         0.65 ms
+  torch-gpu-f32+xfer n=   100         1.11 ms
+  pandas-loop    n=  1000      2754.64 ms
+  numpy-batch    n=  1000        18.68 ms
+  torch-cpu-f64  n=  1000        29.81 ms
+  torch-gpu-f64  n=  1000         1.37 ms
+  torch-gpu-f64+xfer n=  1000         2.83 ms
+  torch-gpu-f32  n=  1000         0.49 ms
+  torch-gpu-f32+xfer n=  1000         1.75 ms
+  numpy-batch    n= 10000       292.38 ms
+  torch-cpu-f64  n= 10000       447.08 ms
+  torch-gpu-f64  n= 10000        10.75 ms
+  torch-gpu-f64+xfer n= 10000        23.34 ms
+  torch-gpu-f32  n= 10000         3.78 ms
+  torch-gpu-f32+xfer n= 10000        16.46 ms
+B. null model: n random +1/-1 books on 38 stocks, zero costs
+  pandas-loop    n=   200      1763.48 ms
+  numpy-batch    n=   200       271.00 ms
+  torch-cpu-f64  n=   200       455.82 ms
+  torch-gpu-f64  n=   200         8.43 ms
+  torch-gpu-f32  n=   200         4.13 ms
+  pandas-loop    n=  1000      8481.22 ms
+  numpy-batch    n=  1000      1262.17 ms
+  torch-cpu-f64  n=  1000      2325.75 ms
+  torch-gpu-f64  n=  1000        41.14 ms
+  torch-gpu-f32  n=  1000        18.45 ms
+  numpy-batch    n=  5000      6333.43 ms
+  torch-cpu-f64  n=  5000     12027.14 ms
+  torch-gpu-f64  n=  5000       180.37 ms
+  torch-gpu-f32  n=  5000        91.29 ms
+Agreement gate passed (numpy, torch).
+Label: colab-gpu. Python 3.13.18, Linux-6.6.159+-x86_64-with-glibc2.39
+Processor: x86_64
+numpy 2.4.6, pandas 2.2.3
+torch 2.14.1+cu130, cuda available: True
+GPU: Tesla T4
+A. single-asset engine plus Sharpe, median of 5 repeats
+  pandas-loop    n=     1         2.76 ms
+  numpy-batch    n=     1         0.08 ms
+  torch-cpu-f64  n=     1         0.16 ms
+  torch-gpu-f64  n=     1         0.44 ms
+  torch-gpu-f64+xfer n=     1         0.59 ms
+  torch-gpu-f32  n=     1         0.47 ms
+  torch-gpu-f32+xfer n=     1         0.55 ms
+  pandas-loop    n=    10        26.41 ms
+  numpy-batch    n=    10         0.14 ms
+  torch-cpu-f64  n=    10         0.27 ms
+  torch-gpu-f64  n=    10         0.49 ms
+  torch-gpu-f64+xfer n=    10         0.62 ms
+  torch-gpu-f32  n=    10         0.55 ms
+  torch-gpu-f32+xfer n=    10         0.78 ms
+  pandas-loop    n=   100       274.61 ms
+  numpy-batch    n=   100         1.93 ms
+  torch-cpu-f64  n=   100         1.91 ms
+  torch-gpu-f64  n=   100         0.88 ms
+  torch-gpu-f64+xfer n=   100         1.14 ms
+  torch-gpu-f32  n=   100         0.65 ms
+  torch-gpu-f32+xfer n=   100         1.11 ms
+  pandas-loop    n=  1000      2754.64 ms
+  numpy-batch    n=  1000        18.68 ms
+  torch-cpu-f64  n=  1000        29.81 ms
+  torch-gpu-f64  n=  1000         1.37 ms
+  torch-gpu-f64+xfer n=  1000         2.83 ms
+  torch-gpu-f32  n=  1000         0.49 ms
+  torch-gpu-f32+xfer n=  1000         1.75 ms
+  numpy-batch    n= 10000       292.38 ms
+  torch-cpu-f64  n= 10000       447.08 ms
+  torch-gpu-f64  n= 10000        10.75 ms
+  torch-gpu-f64+xfer n= 10000        23.34 ms
+  torch-gpu-f32  n= 10000         3.78 ms
+  torch-gpu-f32+xfer n= 10000        16.46 ms
+B. null model: n random +1/-1 books on 38 stocks, zero costs
+  pandas-loop    n=   200      1763.48 ms
+  numpy-batch    n=   200       271.00 ms
+  torch-cpu-f64  n=   200       455.82 ms
+  torch-gpu-f64  n=   200         8.43 ms
+  torch-gpu-f32  n=   200         4.13 ms
+  pandas-loop    n=  1000      8481.22 ms
+  numpy-batch    n=  1000      1262.17 ms
+  torch-cpu-f64  n=  1000      2325.75 ms
+  torch-gpu-f64  n=  1000        41.14 ms
+  torch-gpu-f32  n=  1000        18.45 ms
+  numpy-batch    n=  5000      6333.43 ms
+  torch-cpu-f64  n=  5000     12027.14 ms
+  torch-gpu-f64  n=  5000      
