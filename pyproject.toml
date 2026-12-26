@@ -10,6 +10,7 @@ dependencies = ["numpy", "pandas", "pyarrow", "pyyaml", "yfinance","scipy","stat
 
 [project.optional-dependencies]
 dev = ["pytest", "hypothesis", "ruff", "pre-commit"]
+dashboard = ["streamlit"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
