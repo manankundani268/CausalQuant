@@ -280,3 +280,106 @@ def exposure(positions, start=None):
     """(share of stock-days held, share of days with at least one position)."""
     held = (positions.loc[start:] if start is not None else positions).to_numpy() > 0
     return float(held.mean()), float(held.any(axis=1).mean())
+
+
+def conformal_sets(p_cal1, y_cal, p_test1, alpha=0.10):
+    """Class-conditional (Mondrian) split conformal for a 0/1 label.
+
+    Returns (in0, in1): boolean arrays saying whether class 0 / class 1 is in each test
+    row's prediction set. A class with too few calibration rows is always in the set.
+    """
+    p_cal1, y_cal, p_test1 = (np.asarray(a) for a in (p_cal1, y_cal, p_test1))
+    out = []
+    for c in (0, 1):
+        p_cal_c = p_cal1 if c == 1 else 1 - p_cal1
+        p_test_c = p_test1 if c == 1 else 1 - p_test1
+        scores = np.sort(1 - p_cal_c[y_cal == c])
+        k = int(np.ceil((len(scores) + 1) * (1 - alpha)))
+        qhat = scores[k - 1] if 1 <= k <= len(scores) else np.inf
+        out.append((1 - p_test_c) <= qhat)
+    return out[0], out[1]
+
+
+def fit_cal_masks(data, train_mask, cal_frac=0.25, embargo=10):
+    """Split purged training rows by time into fit rows and calibration rows.
+
+    Calibration = the latest `cal_frac` of the training dates. Fit rows stop `embargo`
+    training dates before that, and their labels must end before calibration starts.
+    """
+    d = data.index.get_level_values("date")
+    train_dates = np.unique(d[train_mask].to_numpy())
+    if len(train_dates) < 2:
+        empty = np.zeros(len(data), dtype=bool)
+        return empty, empty
+    k = min(max(int(len(train_dates) * (1 - cal_frac)), 1), len(train_dates) - 1)
+    cal_start = pd.Timestamp(train_dates[k])
+    fit_cut = pd.Timestamp(train_dates[max(k - embargo, 0)])
+    fit = train_mask & np.asarray(d < fit_cut) & (data["t1"] < cal_start).to_numpy()
+    cal = train_mask & np.asarray(d >= cal_start)
+    return fit, cal
+
+
+def conformal_walk_forward(
+    data,
+    dates,
+    n_blocks=6,
+    embargo=10,
+    alpha=0.10,
+    cal_frac=0.25,
+    margin=0.05,
+    use_conformal=True,
+    shuffle_seed=None,
+):
+    """Like ml_walk_forward, but the model is fitted on the early part of the purged
+    training rows. With use_conformal=True a stock is held only if its prediction set is {1};
+    with False the v5 rule (base rate + margin) is used instead (the control arm).
+
+    Returns (positions, coverage table). Coverage uses the TRUE labels of the test rows.
+    """
+    b = _blocks(len(dates), n_blocks)
+    tickers = data.index.get_level_values("ticker").unique()
+    positions = pd.DataFrame(0.0, index=dates, columns=tickers)
+    rng = np.random.default_rng(shuffle_seed) if shuffle_seed is not None else None
+    d = data.index.get_level_values("date")
+    usable = data[FEATURES].notna().all(axis=1).to_numpy()
+    true_label = data["label"].to_numpy()
+    has_label = ~np.isnan(true_label)
+    x = data[FEATURES]
+    rows = []
+    for i in range(1, n_blocks):
+        train = purged_train_index(data, dates, b[i], embargo) & usable & has_label
+        test = np.asarray((d >= dates[b[i]]) & (d <= dates[b[i + 1] - 1])) & usable
+        lab = true_label.copy()
+        if rng is not None:
+            lab[train] = rng.permutation(lab[train])
+        fit, cal = fit_cal_masks(data, train, cal_frac, embargo)
+        if not test.any() or len(np.unique(lab[fit])) < 2:
+            continue  # nothing to learn from: stay flat
+        model = GradientBoostingClassifier(
+            n_estimators=100, max_depth=3, learning_rate=0.05, random_state=0
+        )
+        model.fit(x[fit], lab[fit])
+        p_test = model.predict_proba(x[test])[:, 1]
+        if use_conformal:
+            p_cal = model.predict_proba(x[cal])[:, 1]
+            in0, in1 = conformal_sets(p_cal, lab[cal], p_test, alpha)
+            hold = in1 & ~in0
+            y_t = true_label[test]
+            m0, m1 = y_t == 0, y_t == 1
+            rows.append(
+                {
+                    "fold": i,
+                    "n_cal": int(cal.sum()),
+                    "n0": int(m0.sum()),
+                    "n1": int(m1.sum()),
+                    "cov0": in0[m0].mean() if m0.any() else np.nan,
+                    "cov1": in1[m1].mean() if m1.any() else np.nan,
+                    "share_held": float(hold.mean()),
+                }
+            )
+        else:
+            hold = p_test > lab[fit].mean() + margin
+        for date, tick in data.index[test][hold]:
+            positions.at[date, tick] = 1.0
+    cols = ["fold", "n_cal", "n0", "n1", "cov0", "cov1", "share_held"]
+    return positions, pd.DataFrame(rows, columns=cols)

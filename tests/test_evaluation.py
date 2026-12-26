@@ -7,9 +7,12 @@ from causalquant.evaluation import (
     FEATURES,
     GRID,
     bootstrap_sharpe_ci,
+    conformal_sets,
+    conformal_walk_forward,
     cost_curve,
     deflated_sharpe,
     exposure,
+    fit_cal_masks,
     grid_returns,
     ml_walk_forward,
     null_model_sharpe,
@@ -306,3 +309,98 @@ def test_exposure_hand_example():
     pos = pd.DataFrame({"A": [1.0, 0.0, 1.0, 0.0], "B": [0.0, 0.0, 1.0, 0.0]})
     assert exposure(pos) == (0.375, 0.5)
     assert exposure(pos, start=2) == (0.5, 0.5)
+
+
+def test_conformal_sets_hand_example():
+    in0, in1 = conformal_sets([0.75, 0.5, 0.5, 0.25], [1, 1, 0, 0], [0.875, 0.5, 0.125], alpha=0.5)
+    assert in1.tolist() == [True, True, False]
+    assert in0.tolist() == [False, True, True]
+
+
+def test_conformal_never_claims_with_too_few_calibration_rows():
+    in0, in1 = conformal_sets([0.9, 0.8], [1, 1], [0.99, 0.5, 0.01], alpha=0.10)
+    assert in0.all() and in1.all()  # class 0 has no rows, class 1 has 2 (needs 3)
+
+
+def test_conformal_coverage_holds_on_exchangeable_data():
+    rng = np.random.default_rng(0)
+
+    def draw(n):
+        p = rng.uniform(0, 1, n)
+        return p, (rng.uniform(0, 1, n) < p).astype(int)
+
+    p_cal, y_cal = draw(4000)
+    p_test, y_test = draw(40000)
+    in0, in1 = conformal_sets(p_cal, y_cal, p_test, alpha=0.10)
+    assert 0.87 < in0[y_test == 0].mean() < 0.94
+    assert 0.87 < in1[y_test == 1].mean() < 0.94
+
+
+def test_fit_and_calibration_rows_are_separated():
+    data, dates = make_ml_data(days=600, tickers=4)
+    b = blocks_of(dates)
+    train = purged_train_index(data, dates, b[3], embargo=10)
+    fit, cal = fit_cal_masks(data, train, cal_frac=0.25, embargo=10)
+    d = data.index.get_level_values("date")
+    assert fit.sum() > 0 and cal.sum() > 0
+    assert not (fit & cal).any()
+    cal_start = d[cal].min()
+    assert (data["t1"][fit] < cal_start).all()
+    assert d[fit].max() < cal_start
+
+
+def test_conformal_finds_a_planted_signal():
+    data, dates = make_ml_data(days=600, tickers=8)
+    pos, _ = conformal_walk_forward(data, dates)
+    assert (pos.loc[: dates[blocks_of(dates)[1] - 1]] == 0).all().all()
+    assert (pos.to_numpy() == 1).any()
+    assert edge_gap(data, dates, pos) > 0.5
+
+
+def test_conformal_positions_ignore_the_future():
+    data, dates = make_ml_data(days=600, tickers=4)
+    b = blocks_of(dates)
+    pos, _ = conformal_walk_forward(data, dates)
+    changed = data.copy()
+    late = changed.index.get_level_values("date") >= dates[b[4]]
+    rng = np.random.default_rng(5)
+    changed.loc[late, FEATURES] = rng.normal(size=(late.sum(), 5))
+    changed.loc[late, "label"] = rng.integers(0, 2, late.sum()).astype(float)
+    pos2, _ = conformal_walk_forward(changed, dates)
+    cut = dates[b[4] - 1]
+    pd.testing.assert_frame_equal(pos.loc[:cut], pos2.loc[:cut])
+
+
+def test_conformal_run_is_reproducible():
+    data, dates = make_ml_data(days=600, tickers=4)
+    a, _ = conformal_walk_forward(data, dates, shuffle_seed=3)
+    b, _ = conformal_walk_forward(data, dates, shuffle_seed=3)
+    pd.testing.assert_frame_equal(a, b)
+
+
+def test_conformal_coverage_is_near_target_on_exchangeable_rows():
+    data, dates = make_ml_data(days=600, tickers=8)
+    _, cov = conformal_walk_forward(data, dates)
+    assert len(cov) == 5
+    assert 0.85 < cov["cov0"].mean() < 0.95
+    assert 0.85 < cov["cov1"].mean() < 0.95
+
+
+def test_control_arm_without_conformal_trades_the_signal():
+    data, dates = make_ml_data(days=600, tickers=8)
+    pos, cov = conformal_walk_forward(data, dates, use_conformal=False)
+    assert cov.empty
+    assert edge_gap(data, dates, pos) > 0.5
+
+
+def test_conformal_one_class_training_stays_flat():
+    data, dates = make_ml_data(days=600, tickers=4)
+    data["label"] = 0.0
+    pos, _ = conformal_walk_forward(data, dates)
+    assert (pos == 0).all().all()
+
+
+def test_conformal_shuffled_labels_kill_the_signal():
+    data, dates = make_ml_data(days=600, tickers=8)
+    pos, _ = conformal_walk_forward(data, dates, shuffle_seed=0)
+    assert abs(safe_gap(data, dates, pos)) < 0.3
