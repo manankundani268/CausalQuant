@@ -1,0 +1,40 @@
+name: Daily signal
+on:
+  schedule:
+    - cron: "30 11 * * 1-5"  # 17:00 IST, after the NSE close
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  signal:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare the live-data branch
+        run: |
+          if git ls-remote --exit-code --heads origin live-data; then
+            git fetch origin live-data
+            git worktree add -B live-data live-branch origin/live-data
+          else
+            git worktree add --orphan -b live-data live-branch
+          fi
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -e .
+      - name: Daily signal
+        run: python scripts/daily_signal.py
+        env:
+          LIVE_DIR: live-branch/live
+      - name: Paper trade
+        run: python scripts/paper_trade.py
+        env:
+          LIVE_DIR: live-branch/live
+      - name: Save results to the live-data branch
+        working-directory: live-branch
+        run: |
+          git config user.name "daily-bot"
+          git config user.email "daily-bot@users.noreply.github.com"
+          git add live
+          git diff --cached --quiet || (git commit -m "daily run $(date -u +%F)" && git push origin live-data)
