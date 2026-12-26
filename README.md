@@ -5,7 +5,7 @@ be leakage-proof and honestly evaluated: the question is not "can I make a
 backtest look good?" but "is the result real?"
 
 ## Status
-v0.6: Parts 1 to 9 complete. Next: regimes and conformal prediction.
+v0.7: Parts 1 to 10 complete. Next: GPU speed-up and a clean 2026 holdout.
 
 ## Headline result
 A 20-day z-score mean-reversion strategy on 5 NSE stocks does **not** have an edge.
@@ -43,7 +43,7 @@ by luck alone. BH removed all of them, which is the correction doing its job. It
 also means the five-stock result is not a fair test of pairs trading in general. The
 38-stock universe is larger but still drawn from today's large companies (survivorship bias).
 
-The pairs selection run has no trading-period Sharpe, so it is excluded from the trial count in tearsheet.py. The ledger now counts 27 trials: the v1 row, three Part 6 rows (a forced pair), 18 Part 7 grid rows, one overlay row, two Part 8 rows and two Part 9 rows. These include other strategies, so the v1 Deflated Sharpe (0.199) is a penalty for how much I tried, not a clean multiple-testing correction of the z-score result.
+The pairs selection run has no trading-period Sharpe, so it is excluded from the trial count in tearsheet.py. The ledger now counts 30 trials: the v1 row, three Part 6 rows (a forced pair), 18 Part 7 grid rows, one overlay row, two Part 8 rows, two Part 9 rows and three Part 10 rows. These include other strategies, so the v1 Deflated Sharpe ( 0.140) is a penalty for how much I tried, not a clean multiple-testing correction of the z-score result.
 
 ## Part 6: realism checks (single run, 2023-2025)
 Forced pair HDFCBANK/ICICIBANK (not a finding; Part 5 selected no pairs).
@@ -115,11 +115,39 @@ Buy-and-hold Sharpe on the same 623 days: 2.009. Boosting re-run: 1.061.
 | Exposure: stock-days / days with a position | 17.5% / 90.7% | 9.7% / 79.1% |
 | Verdict | NO EDGE | NO EDGE |
 
-Deflated Sharpe of the v1 z-score result (27 trials): 0.199.
+Deflated Sharpe of the v1 z-score result (27 trials, at the time): 0.199.
 
 The LSTM passed only the shuffled-label rule; the TCN failed all three. Seed results
 vary widely, so a single seed could tell almost any story. The boosting model holds
 15.5% of stock-days and has a position on 90.7% of days, so these books are thinly invested.
+
+## Part 10: conformal prediction and a regime filter
+Pre-registered in `docs/protocol/preregistration_v7.md` before any code. The Part 8
+boosting model, but a stock is held only if a 90% class-conditional conformal prediction
+set is exactly {1}. 38 stocks, same labels, purged folds and costs. Buy-and-hold Sharpe on
+the same 623 days: 2.009.
+
+| Arm | Sharpe | Exposure (stock-days) |
+|---|---|---|
+| A: Part 8 model (re-run) | 1.061 | 15.5% |
+| B: fit on 75% of rows, v5 rule (control) | -0.114 | 16.2% |
+| C: conformal (verdict) | 0.515 | 8.8% |
+| D: A, flat on stressed days | 1.000 | 15.3% |
+
+| Measure | Arm C |
+|---|---|
+| 95% bootstrap interval | [-0.787, 2.014] |
+| Shuffled-label Sharpe: mean / 95th pct / max | -0.080 / 0.568 / 1.191 |
+| Shuffled mean exposure | 10.3% |
+| Stitched coverage, class 0 / class 1 | 0.915 / 0.900 |
+| Deflated Sharpe of the v1 z-score result (30 trials) |  0.140 |
+| Verdict | NO EDGE |
+
+All three pass rules failed (rule 3 by 0.05). Coverage held in aggregate but varied by
+fold (0.808 to 0.971). The stressed regime was only 42 of 623 days (6.7%), because the
+threshold includes the 2020 crash, so the calm and stressed Sharpes are descriptive.
+Fitting on 75% of the rows moved the Part 8 model from 1.061 to -0.114, so the Part 8
+number is one draw, not a stable result.
 
 ## Leakage museum
 Four common ways a signal can use the future, measured on 50 random zero-drift
@@ -156,6 +184,10 @@ all four.
 - `features.py` also has `make_windows` (causal 20-day windows). `models.py`: LSTM, TCN
   (left-padded) and one fixed training recipe. `evaluation.py` also has `seq_walk_forward`
   and `exposure`. `scripts/run_seq_v6.py`: the one real Part 9 run (refuses to run twice).
+- `evaluation.py` also has `conformal_sets`, `fit_cal_masks`, `conformal_walk_forward`,
+  `regime_sharpes`, `flat_when_stressed`. `signals.py` also has `market_vol` and
+  `stressed_flags`. `scripts/run_regime_conformal_v7.py`: the one real Part 10 run
+  (refuses to run twice).
 
 ## Setup
 ```
@@ -169,7 +201,7 @@ pip install -e ".[dev]"
 python scripts/freeze.py        # download, validate, save, write data_manifest.yaml
 python scripts/verify_data.py   # check the data file still matches its hash
 python scripts/tearsheet.py     # print the results above
-pytest                          # 142 tests
+pytest                          # 160 tests
 ```
 
 ## Limitations (please read)
@@ -181,8 +213,8 @@ pytest                          # 142 tests
 - **The v1 walk-forward is weak (Part 7 adds a fitted one).** The v1 strategy has
   nothing fitted on the training window, so its walk-forward result (0.72) only drops
   the first period, which includes the 2020 crash. It is not evidence of an edge.
-- **The Deflated Sharpe is only roughly corrected.** It counts 27 ledger trials, but
-  they span different strategies and settings, so treat 0.199 as a penalty, not an exact figure.
+- **The Deflated Sharpe is only roughly corrected.** It counts 30 ledger trials, but
+  they span different strategies and settings, so treat 0.140 as a penalty, not an exact figure.
 - **The random baseline is not a perfect match.** Random strategies use +1 and -1,
   while the strategy is long-only, so part of "beats 82% of random" is the stocks'
   uptrend.
@@ -201,19 +233,27 @@ pytest                          # 142 tests
 - **The overlay ignores resizing costs** and the overlay row counts as a trial, so the
   Deflated Sharpe is still not a clean correction.
 - **2023-2025 has been seen.** The z-score strategy ran on it in v1, and the Part 6
-  forced pair ran on it too. Parts 7 to 9 never touched it, but it is not a clean
+  forced pair ran on it too. Parts 7 to 10 never touched it, but it is not a clean
   holdout for any strategy I have built so far.
-- **Exposure of the shuffled controls is not printed.** The real boosting model holds
-  15.5% of stock-days (measured in Part 9). I cannot say how much of Part 8's shuffled
-  0.406 is market drift. The nets' negative shuffled means probably come from near-idle
-  books paying costs, but I did not measure that.
-- **50 shuffled runs (Part 8) and 20 per net (Part 9) are coarse tests.** In Part 8, at
-  least one shuffled run beat the real model.
+- **Exposure of the Part 8 and Part 9 shuffled controls is not printed.** Part 10 prints
+  it (10.3% against 8.8% for the real arm), so only that control is like-for-like. I
+  cannot say how much of Part 8's shuffled 0.406 is market drift. The nets' negative
+  shuffled means probably come from near-idle books paying costs, but I did not measure that.
+- **50 shuffled runs (Parts 8 and 10) and 20 per net (Part 9) are coarse tests.** In
+  Part 8, at least one shuffled run beat the real model.
 - **38 stocks move together.** The effective sample is far smaller than about 28,000 rows.
-- **The Part 8 and Part 9 model settings are my choice**, made after seeing earlier parts,
+- **The Part 8, 9 and 10 model settings are my choice**, made after seeing earlier parts,
   and were not tuned.
 - **The Part 9 shuffled control is not like-for-like with Part 8.** Rule 3 means a different
   thing for nets, so the LSTM's pass on it is weak evidence.
 - **Seed spread is large.** Five seeds is coarse, and I report the median, not the best.
 - **The TCN sees 15 days and the LSTM 20.** I cannot separate architecture from window.
 - **Two architectures were tested.** A pass would have been a hint to replicate, not a finding.
+- **The Part 8 Sharpe of 1.061 is fragile.** Fitting on 75% of the rows gave -0.114, so
+  treat it as one draw.
+- **Conformal coverage is an aggregate, not a guarantee.** It assumes exchangeable rows,
+  and per-fold coverage ranged from 0.808 to 0.971.
+- **Only 42 stressed days.** The regime split is descriptive, and the threshold is
+  dominated by the 2020 crash.
+- **One run, no repeats.** The conformal-over-control gain of +0.63 (Arm C against Arm B)
+  is within noise.
