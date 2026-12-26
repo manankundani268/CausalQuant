@@ -115,3 +115,25 @@ def pair_survival(form, trade, pairs):
         p = adfuller(s.dropna(), result_object=False)[1]
         rows.append((a, b, beta, alpha, p))
     return pd.DataFrame(rows, columns=["a", "b", "beta", "alpha", "p_trade"])
+
+
+def market_vol(prices, window=20):
+    """Std of the last `window` equal-weight market returns, ending today."""
+    return prices.pct_change().mean(axis=1).rolling(window).std()
+
+
+def stressed_flags(prices, n_blocks=6, embargo=10, window=20, q=75):
+    """True for return-days in the STRESSED regime, only inside test blocks 2..n_blocks.
+
+    The flag for return-day s compares market vol at the close of day s-1 with the q-th
+    percentile of vol over the fold's training days (before the block start minus `embargo`).
+    Days before the first test block are never flagged. Uses past data only.
+    """
+    vol = market_vol(prices, window)
+    lagged = vol.shift(1)
+    b = np.linspace(0, len(prices), n_blocks + 1).astype(int)
+    out = pd.Series(False, index=prices.index)
+    for i in range(1, n_blocks):
+        threshold = np.nanpercentile(vol.iloc[: max(b[i] - embargo, 0)], q)
+        out.iloc[b[i] : b[i + 1]] = (lagged.iloc[b[i] : b[i + 1]] > threshold).to_numpy()
+    return out

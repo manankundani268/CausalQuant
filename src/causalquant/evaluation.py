@@ -383,3 +383,22 @@ def conformal_walk_forward(
             positions.at[date, tick] = 1.0
     cols = ["fold", "n_cal", "n0", "n1", "cov0", "cov1", "share_held"]
     return positions, pd.DataFrame(rows, columns=cols)
+
+
+def regime_sharpes(returns, stressed):
+    """(calm Sharpe, stressed Sharpe, n calm days, n stressed days). Descriptive only:
+    the days are not contiguous, but the usual sqrt(252) is still used."""
+    flag = stressed.reindex(returns.index).fillna(False).astype(bool)
+    calm, stress = returns[~flag], returns[flag]
+    s_calm = sharpe(calm) if len(calm) > 1 else float("nan")
+    s_stress = sharpe(stress) if len(stress) > 1 else float("nan")
+    return s_calm, s_stress, len(calm), len(stress)
+
+
+def flat_when_stressed(positions, stressed):
+    """Zero the position decided at the close of day t if the NEXT day is stressed.
+
+    The flag for day t+1 comes from vol up to the close of day t, so this is known at t.
+    """
+    next_day = stressed.shift(-1, fill_value=False)
+    return positions.mul(~next_day, axis=0)

@@ -13,12 +13,14 @@ from causalquant.evaluation import (
     deflated_sharpe,
     exposure,
     fit_cal_masks,
+    flat_when_stressed,
     grid_returns,
     ml_walk_forward,
     null_model_sharpe,
     pbo,
     purged_kfold_picks,
     purged_train_index,
+    regime_sharpes,
     seq_walk_forward,
     walk_forward,
     walk_forward_fit,
@@ -404,3 +406,29 @@ def test_conformal_shuffled_labels_kill_the_signal():
     data, dates = make_ml_data(days=600, tickers=8)
     pos, _ = conformal_walk_forward(data, dates, shuffle_seed=0)
     assert abs(safe_gap(data, dates, pos)) < 0.3
+
+
+def test_regime_sharpes_hand_example():
+    idx = pd.date_range("2024-01-01", periods=6, freq="B")
+    r = pd.Series([0.01, 0.02, 0.03, -0.01, -0.02, -0.03], index=idx)
+    flag = pd.Series([False, False, False, True, True, True], index=idx)
+    calm, stress, n_calm, n_stress = regime_sharpes(r, flag)
+    assert round(calm, 2) == round(2 * 252**0.5, 2)
+    assert round(stress, 2) == round(-2 * 252**0.5, 2)
+    assert (n_calm, n_stress) == (3, 3)
+
+
+def test_flat_when_stressed_hand_example():
+    idx = pd.date_range("2024-01-01", periods=5, freq="B")
+    pos = pd.DataFrame({"A": 1.0, "B": 1.0}, index=idx)
+    flag = pd.Series([False, False, False, True, True], index=idx)
+    out = flat_when_stressed(pos, flag)
+    assert out["A"].tolist() == [1.0, 1.0, 0.0, 0.0, 1.0]
+    assert out["B"].tolist() == [1.0, 1.0, 0.0, 0.0, 1.0]
+
+
+def test_flat_when_stressed_without_flags_changes_nothing():
+    idx = pd.date_range("2024-01-01", periods=5, freq="B")
+    pos = pd.DataFrame({"A": [0.0, 1.0, 1.0, 0.0, 1.0]}, index=idx)
+    out = flat_when_stressed(pos, pd.Series(False, index=idx))
+    pd.testing.assert_frame_equal(out, pos)

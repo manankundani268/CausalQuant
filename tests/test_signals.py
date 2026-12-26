@@ -6,11 +6,13 @@ from causalquant.signals import (
     engle_granger_p,
     half_life,
     kalman_filter,
+    market_vol,
     ols_hedge,
     pair_survival,
     scan_pairs,
     select_pairs,
     spread,
+    stressed_flags,
     zscore,
     zscore_positions,
 )
@@ -231,3 +233,37 @@ def test_survival_uses_formation_beta():
     out = pair_survival(df.iloc[:500], df.iloc[500:], pairs)
     beta_form, _ = ols_hedge(df["A"].iloc[:500], df["B"].iloc[:500])
     assert out["beta"].iloc[0] == beta_form
+
+
+def common_prices(sd_by_day, cols=3):
+    idx = pd.date_range("2021-01-04", periods=len(sd_by_day), freq="B")
+    r = np.random.default_rng(0).normal(0, sd_by_day)
+    p = 100 * (1 + r).cumprod()
+    return pd.DataFrame({f"S{i}": p for i in range(cols)}, index=idx)
+
+
+def test_market_vol_of_identical_stocks_is_one_stock_vol():
+    prices = common_prices(np.full(100, 0.01), cols=2)
+    expected = prices["S0"].pct_change().rolling(20).std()
+    pd.testing.assert_series_equal(market_vol(prices), expected, check_names=False)
+
+
+def test_stress_flags_catch_a_volatility_spike():
+    sd = np.full(600, 0.005)
+    sd[420:460] = 0.05
+    flags = stressed_flags(common_prices(sd))
+    assert flags.iloc[441:471].all()
+
+
+def test_no_flags_before_the_first_test_block():
+    sd = np.full(600, 0.005)
+    sd[50:90] = 0.05  # a spike in block 1 is still never flagged
+    assert not stressed_flags(common_prices(sd)).iloc[:100].any()
+
+
+def test_stress_flags_ignore_the_future():
+    prices = common_prices(np.full(600, 0.01))
+    full = stressed_flags(prices)
+    changed = prices.copy()
+    changed.iloc[400:] = changed.iloc[400:] * np.linspace(1.0, 3.0, 200)[:, None]
+    pd.testing.assert_series_equal(full.iloc[:400], stressed_flags(changed).iloc[:400])
