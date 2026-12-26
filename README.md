@@ -5,7 +5,7 @@ be leakage-proof and honestly evaluated: the question is not "can I make a
 backtest look good?" but "is the result real?"
 
 ## Status
-v0.7: Parts 1 to 10 complete. Next: GPU speed-up and a clean 2026 holdout.
+v0.8: Parts 1 to 11 built (11d and 11e await their first live run). Next: the 2026 holdout (Part 12).
 
 ## Headline result
 A 20-day z-score mean-reversion strategy on 5 NSE stocks does **not** have an edge.
@@ -43,7 +43,7 @@ by luck alone. BH removed all of them, which is the correction doing its job. It
 also means the five-stock result is not a fair test of pairs trading in general. The
 38-stock universe is larger but still drawn from today's large companies (survivorship bias).
 
-The pairs selection run has no trading-period Sharpe, so it is excluded from the trial count in tearsheet.py. The ledger now counts 30 trials: the v1 row, three Part 6 rows (a forced pair), 18 Part 7 grid rows, one overlay row, two Part 8 rows, two Part 9 rows and three Part 10 rows. These include other strategies, so the v1 Deflated Sharpe ( 0.140) is a penalty for how much I tried, not a clean multiple-testing correction of the z-score result.
+The pairs selection run has no trading-period Sharpe, so it is excluded from the trial count in tearsheet.py. The ledger now counts 30 trials: the v1 row, three Part 6 rows (a forced pair), 18 Part 7 grid rows, one overlay row, two Part 8 rows, two Part 9 rows and three Part 10 rows. These include other strategies, so the v1 Deflated Sharpe (0.140) is a penalty for how much I tried, not a clean multiple-testing correction of the z-score result.
 
 ## Part 6: realism checks (single run, 2023-2025)
 Forced pair HDFCBANK/ICICIBANK (not a finding; Part 5 selected no pairs).
@@ -140,7 +140,7 @@ the same 623 days: 2.009.
 | Shuffled-label Sharpe: mean / 95th pct / max | -0.080 / 0.568 / 1.191 |
 | Shuffled mean exposure | 10.3% |
 | Stitched coverage, class 0 / class 1 | 0.915 / 0.900 |
-| Deflated Sharpe of the v1 z-score result (30 trials) |  0.140 |
+| Deflated Sharpe of the v1 z-score result (30 trials) | 0.140 |
 | Verdict | NO EDGE |
 
 All three pass rules failed (rule 3 by 0.05). Coverage held in aggregate but varied by
@@ -148,6 +148,46 @@ fold (0.808 to 0.971). The stressed regime was only 42 of 623 days (6.7%), becau
 threshold includes the 2020 crash, so the calm and stressed Sharpes are descriptive.
 Fitting on 75% of the rows moved the Part 8 model from 1.061 to -0.114, so the Part 8
 number is one draw, not a stable result.
+
+## Part 11: faster engine, dashboard, intraday check, live pipeline
+The speed-up was pre-registered in `docs/protocol/preregistration_v8.md` before any timing.
+All timings use synthetic prices (747 days x 38 stocks), the median of 5 repeats, and
+ran only after the batched engine matched the pandas engine to 1e-12 (an agreement gate).
+No strategy result and no ledger row comes from this part.
+
+Laptop (AMD CPU, Python 3.12, numpy 2.5.5, pandas 3.1.1, torch 2.16.0 CPU), milliseconds:
+
+| Strategies | pandas loop | NumPy batch | torch CPU |
+|---|---|---|---|
+| 1 | 2.66 | 0.08 | 0.16 |
+| 100 | 193.10 | 0.78 | 0.95 |
+| 1000 | 1869.32 | 30.20 | 11.01 |
+| 10000 | not run | 340.62 | 208.68 |
+
+Colab (Tesla T4, Python 3.13, numpy 2.4.6, pandas 2.2.3, torch 2.14.1 with CUDA 13), milliseconds:
+
+| Strategies | pandas loop | NumPy batch | GPU f64 | GPU f32 | GPU f32 + transfer |
+|---|---|---|---|---|---|
+| 1 | 2.76 | 0.08 | 0.44 | 0.47 | 0.55 |
+| 100 | 274.61 | 1.93 | 0.88 | 0.65 | 1.11 |
+| 1000 | 2754.64 | 18.68 | 1.37 | 0.49 | 1.75 |
+| 10000 | not run | 292.38 | 10.75 | 3.78 | 16.46 |
+
+At 1 to 10 strategies the GPU is slower than NumPy. At 1000 strategies it is about 38x
+faster than NumPy (float32, compute only) and about 10.7x faster with host-to-device
+transfer. NumPy batch is 62x to 248x faster than the pandas loop on the laptop. The
+random-book null model gains less on CPU (about 2.6x to 3.1x over the pandas loop), and
+the batched null model reproduced the tearsheet percentile (82.5). Laptop and Colab
+numbers come from different machines and library versions, so they are not comparable.
+
+- **Dashboard:** `pip install -e ".[dashboard]"`, then `streamlit run dashboard/app.py`.
+  It shows NO EDGE unless a saved run reports PASS.
+- **Intraday check:** free hourly history gave 358 days for 3 stocks, below my
+  pre-registered 365-day rule, so no intraday strategy test was run. Free 5-minute data
+  exists only inside 2026, which stays untouched until the holdout.
+- **Live pipeline:** `daily_signal.py` and a simulated broker are built for the frozen
+  z-score rule. They refuse to run before 2027-01-02, and their first real run is still
+  pending. Paper trading is a pipeline test, not a performance claim.
 
 ## Leakage museum
 Four common ways a signal can use the future, measured on 50 random zero-drift
@@ -188,6 +228,9 @@ all four.
   `regime_sharpes`, `flat_when_stressed`. `signals.py` also has `market_vol` and
   `stressed_flags`. `scripts/run_regime_conformal_v7.py`: the one real Part 10 run
   (refuses to run twice).
+- `backtest_batch.py`: NumPy and torch engine that runs thousands of strategies at once.
+  `reporting.py` and `dashboard/app.py`: a read-only results page. `paper.py`: a simulated
+  broker. `scripts/bench_engine.py`, `freeze_intraday.py`, `daily_signal.py`, `paper_trade.py`.
 
 ## Setup
 ```
@@ -201,7 +244,9 @@ pip install -e ".[dev]"
 python scripts/freeze.py        # download, validate, save, write data_manifest.yaml
 python scripts/verify_data.py   # check the data file still matches its hash
 python scripts/tearsheet.py     # print the results above
-pytest                          # 160 tests
+pytest                          # 178 tests
+python scripts/bench_engine.py --label laptop-cpu   # engine benchmark (writes once)
+streamlit run dashboard/app.py  # results page (needs: pip install -e ".[dashboard]")
 ```
 
 ## Limitations (please read)
@@ -233,7 +278,7 @@ pytest                          # 160 tests
 - **The overlay ignores resizing costs** and the overlay row counts as a trial, so the
   Deflated Sharpe is still not a clean correction.
 - **2023-2025 has been seen.** The z-score strategy ran on it in v1, and the Part 6
-  forced pair ran on it too. Parts 7 to 10 never touched it, but it is not a clean
+  forced pair ran on it too. Parts 7 to 11 never touched it, but it is not a clean
   holdout for any strategy I have built so far.
 - **Exposure of the Part 8 and Part 9 shuffled controls is not printed.** Part 10 prints
   it (10.3% against 8.8% for the real arm), so only that control is like-for-like. I
@@ -257,3 +302,10 @@ pytest                          # 160 tests
   dominated by the 2020 crash.
 - **One run, no repeats.** The conformal-over-control gain of +0.63 (Arm C against Arm B)
   is within noise.
+- **Speed-ups are hardware and version specific.** They come from synthetic data, one laptop
+  and a free-tier Colab GPU.
+- **The CPU null-model gain is modest** (about 2.6x to 3.1x over the pandas loop). I think
+  random-number generation dominates, but I did not measure that.
+- **The GPU null model uses its own random stream,** so it is timing only.
+- **The live job and the paper broker have not run yet.** Only their logic is unit-tested.
+- **Paper trading is a pipeline test.** No strategy here has an edge.
