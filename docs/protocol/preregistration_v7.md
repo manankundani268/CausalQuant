@@ -93,3 +93,27 @@ it gets its own pre-registration.
 - alpha 0.10, calibration share 25% and the 75th-percentile regime threshold
   are my choices, made after seeing v1 to v6.
 - Survivorship bias; the v2 parquet is gitignored, so others cannot verify the hash.
+
+
+## Decisions fixed before the run
+- Features, labels, regime flags and all folds use dev prices (to 2022-12-31) only.
+- Regime flags are per return day. The flag for day s compares market vol at the close
+  of day s-1 with the 75th percentile of the fold's training-day vol. Days before the
+  first test block are never flagged.
+- Arm D positions = Arm A positions, set to 0 on day t if the flag for day t+1 is true
+  (known at the close of day t).
+- Run order: (1) Arm A, which must reproduce 1.061 within 0.0005 or the script stops;
+  (2) Arm B; (3) Arm C; (4) Arm D; (5) 50 shuffled runs of Arm C.
+- Stitched coverage for class c = sum(fold coverage x fold class count) / total class count.
+  "Coverage holds" needs both stitched values within 0.05 of 0.90.
+- If Arm C holds no position at all, its interval is reported as [0, 0] and its verdict
+  is NO EDGE.
+- The regime table gives calm-day and stressed-day Sharpe (with day counts) for Arm A,
+  Arm C and the z-score rule. It is descriptive only.
+- Ledger rows (empty window, entry, exit, sharpe_before_costs): gbm_fit75_arm_b_v7,
+  conformal_arm_c_v7, gbm_calm_only_arm_d_v7, each with Sharpe after costs and max drawdown.
+- The script has a --smoke mode (2 shuffled runs). It prints only timings and "ok",
+  writes no file and no ledger row, and does not count as the run. Real mode writes
+  ledger/regime_conformal_v7_output.txt only after everything is computed, refuses to
+  run if it exists, and runs once.
+- No setting, threshold, alpha or arm changes after seeing the output.
