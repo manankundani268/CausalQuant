@@ -1,0 +1,9 @@
+file: data/raw/intraday_1h.parquet
+sha256: bcd7dbd9c8647bc515b82d4f33ebda5a958d9de009e5e343a010dba651e92dcd
+rows: 1704
+columns:
+- HDFCBANK.NS
+- INFY.NS
+- RELIANCE.NS
+first: '2025-01-06 09:15:00+05:30'
+last: '2025-12-30 15:15:00+05:30'
