@@ -1,0 +1,13 @@
+KILLED   engine: drop the shift(1)
+KILLED   costs: use today's position as the held position
+SURVIVED risk overlay: volatility includes today's return
+KILLED   z-score: centered window
+SURVIVED regime flag: use today's volatility, not yesterday's
+KILLED   features: ret1 looks one day ahead
+KILLED   features: centered volatility
+KILLED   labels: look two days past the horizon
+SURVIVED purge: keep every training label
+SURVIVED walk-forward fit: training reaches into the test block
+KILLED   conformal: wrong quantile level
+KILLED   batched engine: drop the shift
+Killed 8 of 12
