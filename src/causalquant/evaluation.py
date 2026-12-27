@@ -402,3 +402,26 @@ def flat_when_stressed(positions, stressed):
     """
     next_day = stressed.shift(-1, fill_value=False)
     return positions.mul(~next_day, axis=0)
+
+
+def reality_check(excess, n_boot=2000, block=20, seed=0):
+    """White (2000) Reality Check. excess: DataFrame, days x strategies, of
+    strategy return minus benchmark return. Circular block bootstrap."""
+    x = excess.to_numpy(dtype=float)
+    n = len(x)
+    means = x.mean(axis=0)
+    stat = float(np.sqrt(n) * means.max())
+    centred = x - means
+    rng = np.random.default_rng(seed)
+    n_blocks = int(np.ceil(n / block))
+    boot = np.empty(n_boot)
+    for b in range(n_boot):
+        starts = rng.integers(0, n, n_blocks)
+        idx = ((starts[:, None] + np.arange(block)[None, :]) % n).ravel()[:n]
+        boot[b] = np.sqrt(n) * centred[idx].mean(axis=0).max()
+    return {
+        "statistic": stat,
+        "p_value": float((boot >= stat).mean()),
+        "best": str(excess.columns[int(means.argmax())]),
+        "best_mean": float(means.max()),
+    }

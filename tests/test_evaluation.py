@@ -20,6 +20,7 @@ from causalquant.evaluation import (
     pbo,
     purged_kfold_picks,
     purged_train_index,
+    reality_check,
     regime_sharpes,
     seq_walk_forward,
     walk_forward,
@@ -432,3 +433,32 @@ def test_flat_when_stressed_without_flags_changes_nothing():
     pos = pd.DataFrame({"A": [0.0, 1.0, 1.0, 0.0, 1.0]}, index=idx)
     out = flat_when_stressed(pos, pd.Series(False, index=idx))
     pd.testing.assert_frame_equal(out, pos)
+
+
+def test_reality_check_finds_a_planted_strategy():
+    rng = np.random.default_rng(0)
+    x = pd.DataFrame(rng.normal(0, 0.01, (600, 8)))
+    x[3] += 0.004
+    out = reality_check(x, n_boot=300)
+    assert out["p_value"] < 0.05
+    assert out["best"] == "3"
+
+
+def test_reality_check_cannot_reject_when_every_strategy_loses():
+    rng = np.random.default_rng(1)
+    x = pd.DataFrame(rng.normal(-0.01, 0.01, (500, 6)))
+    assert reality_check(x, n_boot=300)["p_value"] > 0.9
+
+
+def test_reality_check_rarely_rejects_pure_noise():
+    hits = 0
+    for seed in range(20):
+        rng = np.random.default_rng(seed)
+        x = pd.DataFrame(rng.normal(0, 0.01, (400, 10)))
+        hits += reality_check(x, n_boot=200)["p_value"] < 0.05
+    assert hits <= 5
+
+
+def test_reality_check_is_reproducible():
+    x = pd.DataFrame(np.random.default_rng(2).normal(0, 0.01, (300, 5)))
+    assert reality_check(x, n_boot=100, seed=4) == reality_check(x, n_boot=100, seed=4)
