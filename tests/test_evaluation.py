@@ -15,6 +15,7 @@ from causalquant.evaluation import (
     fit_cal_masks,
     flat_when_stressed,
     grid_returns,
+    holdout_positions,
     ml_walk_forward,
     null_model_sharpe,
     pbo,
@@ -462,3 +463,65 @@ def test_reality_check_rarely_rejects_pure_noise():
 def test_reality_check_is_reproducible():
     x = pd.DataFrame(np.random.default_rng(2).normal(0, 0.01, (300, 5)))
     assert reality_check(x, n_boot=100, seed=4) == reality_check(x, n_boot=100, seed=4)
+
+
+def holdout_masks(data, dates, split=400):
+    d = data.index.get_level_values("date")
+    train = np.asarray(d < dates[split]) & (data["t1"] < dates[split]).to_numpy()
+    return train, np.asarray(d >= dates[split])
+
+
+def holdout_gap(data, pos, test):
+    held = (pos.stack().reindex(data.index) == 1).to_numpy()
+    r = data["ret1"]
+    gap = r[test & held].mean() - r[test & ~held].mean()
+    return 0.0 if np.isnan(gap) else gap  # no positions at all counts as no edge
+
+
+@pytest.mark.parametrize("kind", ["gbm", "conformal"])
+def test_holdout_finds_a_planted_signal_tabular(kind):
+    data, dates = make_ml_data(days=600, tickers=8)
+    train, test = holdout_masks(data, dates)
+    pos = holdout_positions(data, dates, train, test, kind)
+    assert (pos.loc[: dates[399]] == 0).all().all()
+    assert holdout_gap(data, pos, test) > 0.5
+
+
+@pytest.mark.parametrize("kind", ["lstm", "tcn"])
+def test_holdout_finds_a_planted_signal_nets(kind):
+    data, windows, dates = make_seq_data(days=600, tickers=8)
+    train, test = holdout_masks(data, dates)
+    pos = holdout_positions(data, dates, train, test, kind, windows=windows, epochs=40)
+    assert (pos.loc[: dates[399]] == 0).all().all()
+    assert holdout_gap(data, pos, test) > 0.3
+
+
+def test_holdout_never_reads_test_labels():
+    data, dates = make_ml_data(days=600, tickers=4)
+    train, test = holdout_masks(data, dates)
+    base = holdout_positions(data, dates, train, test, "conformal")
+    changed = data.copy()
+    changed.loc[test, "label"] = np.random.default_rng(5).integers(0, 2, test.sum()).astype(float)
+    pd.testing.assert_frame_equal(base, holdout_positions(changed, dates, train, test, "conformal"))
+
+
+def test_holdout_shuffled_labels_kill_the_signal():
+    data, dates = make_ml_data(days=600, tickers=8)
+    train, test = holdout_masks(data, dates)
+    pos = holdout_positions(data, dates, train, test, "gbm", shuffle_seed=0)
+    assert abs(holdout_gap(data, pos, test)) < 0.3
+
+
+def test_holdout_one_class_training_stays_flat():
+    data, dates = make_ml_data(days=600, tickers=4)
+    data["label"] = 0.0
+    train, test = holdout_masks(data, dates)
+    assert (holdout_positions(data, dates, train, test, "gbm") == 0).all().all()
+
+
+def test_holdout_run_is_reproducible():
+    data, dates = make_ml_data(days=600, tickers=4)
+    train, test = holdout_masks(data, dates)
+    a = holdout_positions(data, dates, train, test, "gbm", shuffle_seed=3)
+    b = holdout_positions(data, dates, train, test, "gbm", shuffle_seed=3)
+    pd.testing.assert_frame_equal(a, b)

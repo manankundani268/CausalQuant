@@ -425,3 +425,67 @@ def reality_check(excess, n_boot=2000, block=20, seed=0):
         "best": str(excess.columns[int(means.argmax())]),
         "best_mean": float(means.max()),
     }
+
+
+def holdout_positions(
+    data,
+    dates,
+    train,
+    test,
+    kind,
+    windows=None,
+    seed=0,
+    shuffle_seed=None,
+    margin=0.05,
+    alpha=0.10,
+    cal_frac=0.25,
+    embargo=10,
+    epochs=20,
+):
+    """Fit ONCE on the train rows, then hold stocks on the test rows (no retraining).
+
+    kind: "gbm" (Part 8 rule), "conformal" (Part 10 rule), "lstm" or "tcn" (Part 9 rule).
+    train and test are boolean masks over data's rows. Returns 0/1 positions (dates x tickers).
+    """
+    tickers = data.index.get_level_values("ticker").unique()
+    positions = pd.DataFrame(0.0, index=dates, columns=tickers)
+    label = data["label"].to_numpy()
+    ok = data[FEATURES].notna().all(axis=1).to_numpy()
+    if kind in ("lstm", "tcn"):
+        if windows is None:
+            raise ValueError("the nets need windows")
+        ok = ok & ~np.isnan(windows).any(axis=(1, 2))
+    train = np.asarray(train) & ok & ~np.isnan(label)
+    test = np.asarray(test) & ok
+    lab = label.copy()
+    if shuffle_seed is not None:
+        lab[train] = np.random.default_rng(shuffle_seed).permutation(lab[train])
+    if not test.any() or len(np.unique(lab[train])) < 2:
+        return positions  # nothing to learn from: stay flat
+    x = data[FEATURES]
+
+    def boosting():
+        return GradientBoostingClassifier(
+            n_estimators=100, max_depth=3, learning_rate=0.05, random_state=0
+        )
+
+    if kind == "conformal":
+        fit, cal = fit_cal_masks(data, train, cal_frac, embargo)
+        if len(np.unique(lab[fit])) < 2:
+            return positions
+        model = boosting().fit(x[fit], lab[fit])
+        p_cal = model.predict_proba(x[cal])[:, 1]
+        p_test = model.predict_proba(x[test])[:, 1]
+        in0, in1 = conformal_sets(p_cal, lab[cal], p_test, alpha)
+        hold = in1 & ~in0
+    elif kind == "gbm":
+        model = boosting().fit(x[train], lab[train])
+        hold = model.predict_proba(x[test])[:, 1] > lab[train].mean() + margin
+    else:
+        p = fit_predict_proba(
+            kind, windows[train], lab[train], windows[test], seed=seed, epochs=epochs
+        )
+        hold = p > lab[train].mean() + margin
+    for date, tick in data.index[test][hold]:
+        positions.at[date, tick] = 1.0
+    return positions

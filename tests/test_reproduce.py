@@ -1,9 +1,10 @@
 import numpy as np
 import pandas as pd
+import pytest
 import yaml
 
 from causalquant.data.store import file_hash
-from causalquant.reproduce import check_manifest, compare_prices
+from causalquant.reproduce import check_manifest, compare_prices, join_prices
 
 
 def prices(seed=0):
@@ -55,3 +56,34 @@ def test_manifest_ok_then_mismatch_after_tampering(tmp_path):
 def test_manifest_with_missing_file(tmp_path):
     manifest = write_manifest(tmp_path, tmp_path / "gone.bin", "0" * 64)
     assert check_manifest(manifest)["status"] == "missing"
+
+
+def two_blocks():
+    cols = ["A", "B"]
+    v2 = pd.DataFrame(1.0, index=pd.date_range("2025-12-24", periods=5, freq="B"), columns=cols)
+    ho = pd.DataFrame(2.0, index=pd.date_range("2025-12-31", periods=3, freq="B"), columns=cols)
+    return v2, ho
+
+
+def test_join_prices_stitches_cleanly():
+    v2, ho = two_blocks()
+    assert len(join_prices(v2, ho)) == len(v2) + len(ho)
+
+
+def test_join_prices_rejects_overlap():
+    v2, ho = two_blocks()
+    with pytest.raises(ValueError, match="overlaps"):
+        join_prices(v2, pd.concat([v2.iloc[-1:], ho]))
+
+
+def test_join_prices_rejects_column_mismatch():
+    v2, ho = two_blocks()
+    with pytest.raises(ValueError, match="columns"):
+        join_prices(v2, ho.rename(columns={"B": "C"}))
+
+
+def test_join_prices_rejects_a_big_gap():
+    v2, ho = two_blocks()
+    ho.index = ho.index + pd.Timedelta(days=30)
+    with pytest.raises(ValueError, match="gap"):
+        join_prices(v2, ho)

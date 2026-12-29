@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 
 from causalquant.config import load_config
 from causalquant.data.store import file_hash
@@ -36,3 +37,15 @@ def compare_prices(frozen, fresh, rel_tol=1e-6):
         "max_rel_diff": float(rel.max()) if rel.size else float("nan"),
         "share_over_tol": float((rel > rel_tol).mean()) if rel.size else float("nan"),
     }
+
+
+def join_prices(v2, holdout):
+    """Stitch the frozen v2 prices to the frozen 2026 file. Refuses anything odd."""
+    if list(v2.columns) != list(holdout.columns):
+        raise ValueError("v2 and holdout columns differ")
+    if holdout.index.min() <= v2.index.max():
+        raise ValueError("holdout overlaps the v2 prices")
+    gap = (holdout.index.min() - v2.index.max()).days
+    if gap > 5:
+        raise ValueError(f"{gap}-day gap between v2 and holdout")
+    return pd.concat([v2, holdout])
