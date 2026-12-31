@@ -5,7 +5,7 @@ be leakage-proof and honestly evaluated: the question is not "can I make a
 backtest look good?" but "is the result real?"
 
 ## Status
-v0.8: Parts 1 to 11 built (11d and 11e await their first live run). Next: the 2026 holdout (Part 12).
+v0.9: Parts 1 to 12 built; the 2026 holdout is spent. Next: the write-up and the first live run of the daily job.
 
 ## Headline result
 A 20-day z-score mean-reversion strategy on 5 NSE stocks does **not** have an edge.
@@ -21,6 +21,7 @@ A 20-day z-score mean-reversion strategy on 5 NSE stocks does **not** have an ed
 
 The pre-registered success rule was a Sharpe above buy-and-hold after costs.
 The strategy missed it, and the interval includes zero. I report that as the finding.
+The clean 2026 forward holdout (Part 12) found no edge in any strategy I built.
 
 ## Part 5 result: pairs trading on 38 NSE stocks (v2)
 
@@ -43,7 +44,7 @@ by luck alone. BH removed all of them, which is the correction doing its job. It
 also means the five-stock result is not a fair test of pairs trading in general. The
 38-stock universe is larger but still drawn from today's large companies (survivorship bias).
 
-The pairs selection run has no trading-period Sharpe, so it is excluded from the trial count in tearsheet.py. The ledger now counts 30 trials: the v1 row, three Part 6 rows (a forced pair), 18 Part 7 grid rows, one overlay row, two Part 8 rows, two Part 9 rows and three Part 10 rows. These include other strategies, so the v1 Deflated Sharpe (0.140) is a penalty for how much I tried, not a clean multiple-testing correction of the z-score result.
+The pairs selection run has no trading-period Sharpe, so it is excluded from the trial count in tearsheet.py. The ledger now counts 35 trials: the v1 row, three Part 6 rows (a forced pair), 18 Part 7 grid rows, one overlay row, two Part 8 rows, two Part 9 rows, three Part 10 rows and five Part 12 rows. These include other strategies, so the v1 Deflated Sharpe (0.000 at 35 trials, 0.140 at 30) is a penalty for how much I tried, not a clean multiple-testing correction of the z-score result.
 
 ## Part 6: realism checks (single run, 2023-2025)
 Forced pair HDFCBANK/ICICIBANK (not a finding; Part 5 selected no pairs).
@@ -140,7 +141,7 @@ the same 623 days: 2.009.
 | Shuffled-label Sharpe: mean / 95th pct / max | -0.080 / 0.568 / 1.191 |
 | Shuffled mean exposure | 10.3% |
 | Stitched coverage, class 0 / class 1 | 0.915 / 0.900 |
-| Deflated Sharpe of the v1 z-score result (30 trials) | 0.140 |
+| Deflated Sharpe of the v1 z-score result (30 trials, at the time) | 0.140 |
 | Verdict | NO EDGE |
 
 All three pass rules failed (rule 3 by 0.05). Coverage held in aggregate but varied by
@@ -184,10 +185,44 @@ numbers come from different machines and library versions, so they are not compa
   It shows NO EDGE unless a saved run reports PASS.
 - **Intraday check:** free hourly history gave 358 days for 3 stocks, below my
   pre-registered 365-day rule, so no intraday strategy test was run. Free 5-minute data
-  exists only inside 2026, which stays untouched until the holdout.
+  exists only inside 2026, which stayed untouched until the holdout.
 - **Live pipeline:** `daily_signal.py` and a simulated broker are built for the frozen
   z-score rule. They refuse to run before 2027-01-02, and their first real run is still
   pending. Paper trading is a pipeline test, not a performance claim.
+
+## Part 12: the 2026 forward holdout
+Pre-registered in `docs/protocol/preregistration_v9.md` before any 2026 price was
+downloaded. Five frozen strategies, fitted once on prices to 2025-12-30 and never retrained,
+tested once on 245 days of 2026 with the same costs and pass rules. The 2026 file was
+downloaded once, frozen and hashed (`manifests/prices_holdout_2026.yaml`), and the run
+script checked the hashes and refused to run twice. Benchmark Sharpe (buy-and-hold, same
+days): 0.091. Prediction recorded before the run: NO EDGE for all five.
+
+| Strategy | Sharpe | 95% interval | Exposure (stock-days / days) | Verdict |
+|---|---|---|---|---|
+| Z-score (20, -1.0, 0.0) | -0.395 | [-2.109, 1.847] | 42.1% / 97.6% | NO EDGE |
+| Boosting (Part 8) | -3.458 | [-4.921, -1.104] | 5.0% / 75.3% | NO EDGE |
+| Conformal (Part 10) | -2.473 | [-4.181, -0.493] | 5.8% / 72.1% | NO EDGE |
+| LSTM (median of 5 seeds) | -1.706 | [-3.836, 1.003] | 1.2% / 23.5% | NO EDGE |
+| TCN (median of 5 seeds) | -1.497 | [-2.918, 0.167] | 5.9% / 77.3% | NO EDGE |
+
+| Shuffled-label control | Mean / 95th pct / max | Mean exposure (stock-days) |
+|---|---|---|
+| Boosting (50 runs) | -0.649 / 0.968 / 1.197 | 0.4% |
+| Conformal (50 runs) | -1.580 / -0.499 / -0.329 | 10.5% |
+| LSTM (20 runs) | 0.000 / 0.000 / 0.000 | 0.0% |
+| TCN (20 runs) | 0.041 / 0.572 / 1.362 | 0.0% |
+
+Deflated Sharpe of the v1 z-score result (35 trials): 0.000. This is driven by the five
+very negative holdout Sharpes widening the spread across ledger rows, so it is not new
+evidence about the z-score result. At 30 trials it was 0.140.
+
+None of the five beat buy-and-hold, and the boosting and conformal intervals lie entirely
+below zero. Every LSTM and TCN seed was negative (LSTM -2.142 to -1.301, TCN -1.778 to
+-0.399). The shuffled controls for boosting, the LSTM and the TCN were nearly idle, so the
+third pass rule mostly meant "beat doing nothing" for those three. The LSTM held about
+half a stock on average, so its Sharpe rests on very few trades. I did not measure why
+boosting and conformal lost money in 2026. The holdout is spent: no tuning and no retry.
 
 ## Leakage museum
 Four common ways a signal can use the future, measured on 50 random zero-drift
@@ -231,6 +266,12 @@ all four.
 - `backtest_batch.py`: NumPy and torch engine that runs thousands of strategies at once.
   `reporting.py` and `dashboard/app.py`: a read-only results page. `paper.py`: a simulated
   broker. `scripts/bench_engine.py`, `freeze_intraday.py`, `daily_signal.py`, `paper_trade.py`.
+- `config.py` also has `all_tickers` (flattens sector-grouped ticker lists).
+  `reproduce.py`: manifest hash checks, a drift report against a fresh download, and the
+  price join for the holdout. `evaluation.py` also has `holdout_positions` (fit once, no
+  retraining) and `reality_check`. `scripts/freeze_holdout.py` and `scripts/run_holdout_v9.py`:
+  the 2026 holdout (refuse to run before 2027-01-01 and to run twice).
+  `scripts/reproduce.py`, `scripts/mutation_check.py`, `scripts/run_reality_check_v10.py`.
 
 ## Setup
 ```
@@ -244,7 +285,8 @@ pip install -e ".[dev]"
 python scripts/freeze.py        # download, validate, save, write data_manifest.yaml
 python scripts/verify_data.py   # check the data file still matches its hash
 python scripts/tearsheet.py     # print the results above
-pytest                          # 178 tests
+pytest                          # 200 tests
+python scripts/reproduce.py     # check data hashes (add --fresh to compare a new download)
 python scripts/bench_engine.py --label laptop-cpu   # engine benchmark (writes once)
 streamlit run dashboard/app.py  # results page (needs: pip install -e ".[dashboard]")
 ```
@@ -253,13 +295,14 @@ streamlit run dashboard/app.py  # results page (needs: pip install -e ".[dashboa
 - **5 stocks, chosen today.** They are large, successful companies, so the
   results have survivorship bias.
 - **The pre-registered test was not clean.** The protocol said to look at the
-  test period once. I ran the full period during development, so none of these
-  numbers is a clean out-of-sample test.
+  test period once. I ran the full period during development, so none of the
+  development-period numbers is a clean out-of-sample test. Only the 2026 holdout is.
 - **The v1 walk-forward is weak (Part 7 adds a fitted one).** The v1 strategy has
   nothing fitted on the training window, so its walk-forward result (0.72) only drops
   the first period, which includes the 2020 crash. It is not evidence of an edge.
-- **The Deflated Sharpe is only roughly corrected.** It counts 30 ledger trials, but
-  they span different strategies and settings, so treat 0.140 as a penalty, not an exact figure.
+- **The Deflated Sharpe mixes strategies and periods.** It counts 35 ledger trials, and
+  after the holdout it rounds to 0.000 (0.140 at 30 trials), so read it as a penalty,
+  not as a probability.
 - **The random baseline is not a perfect match.** Random strategies use +1 and -1,
   while the strategy is long-only, so part of "beats 82% of random" is the stocks'
   uptrend.
@@ -273,19 +316,19 @@ streamlit run dashboard/app.py  # results page (needs: pip install -e ".[dashboa
 - **PBO 0.529 is close to the line.** With 70 overlapping splits it means "no evidence
   that picking the best setting helps", not "proven overfit".
 - **The grid was chosen after v1.** Even 18 settings carry my earlier knowledge.
-- **About 620 test days.** The Sharpe standard error is near 0.6, so this test cannot
-  prove an edge.
+- **About 620 development test days.** The Sharpe standard error is near 0.6, so those
+  tests cannot prove an edge.
 - **The overlay ignores resizing costs** and the overlay row counts as a trial, so the
   Deflated Sharpe is still not a clean correction.
 - **2023-2025 has been seen.** The z-score strategy ran on it in v1, and the Part 6
   forced pair ran on it too. Parts 7 to 11 never touched it, but it is not a clean
-  holdout for any strategy I have built so far.
-- **Exposure of the Part 8 and Part 9 shuffled controls is not printed.** Part 10 prints
-  it (10.3% against 8.8% for the real arm), so only that control is like-for-like. I
-  cannot say how much of Part 8's shuffled 0.406 is market drift. The nets' negative
-  shuffled means probably come from near-idle books paying costs, but I did not measure that.
-- **50 shuffled runs (Parts 8 and 10) and 20 per net (Part 9) are coarse tests.** In
-  Part 8, at least one shuffled run beat the real model.
+  holdout for any strategy I built before Part 12. 2026 was a clean holdout, used once.
+- **Exposure of the Part 8 and Part 9 shuffled controls is not printed.** Part 10 and
+  Part 12 print it, so only those controls are like-for-like. I cannot say how much of
+  Part 8's shuffled 0.406 is market drift. The nets' negative shuffled means probably come
+  from near-idle books paying costs, but I did not measure that.
+- **50 shuffled runs (Parts 8, 10 and 12) and 20 per net (Parts 9 and 12) are coarse tests.**
+  In Part 8, at least one shuffled run beat the real model.
 - **38 stocks move together.** The effective sample is far smaller than about 28,000 rows.
 - **The Part 8, 9 and 10 model settings are my choice**, made after seeing earlier parts,
   and were not tuned.
@@ -309,3 +352,12 @@ streamlit run dashboard/app.py  # results page (needs: pip install -e ".[dashboa
 - **The GPU null model uses its own random stream,** so it is timing only.
 - **The live job and the paper broker have not run yet.** Only their logic is unit-tested.
 - **Paper trading is a pipeline test.** No strategy here has an edge.
+- **The 2026 holdout is one look at 245 days.** The Sharpe standard error is near 1.0, so
+  it can fail to reject an edge but cannot prove one. I expected 246 evaluation days from
+  247 frozen rows and have not confirmed why the run used 245.
+- **Five strategies were tested on one year.** The two intervals below zero are not
+  corrected for five looks, and conformal is a variant of boosting.
+- **The Part 12 shuffled controls were nearly idle** for boosting, the LSTM and the TCN,
+  and the LSTM's own exposure was 1.2% of stock-days, so its Sharpe rests on very few trades.
+- **The holdout is spent.** No tuning or retry on 2026 is allowed, and the 38 tickers were
+  chosen in 2026 from surviving companies, so survivorship bias remains.

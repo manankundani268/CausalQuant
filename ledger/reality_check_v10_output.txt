@@ -1,0 +1,32 @@
+Pipeline check OK: Arm A reproduces Part 8.
+RC-1: 18 strategies, 746 days
+  z10_-1.5_0.0: mean excess -10.05 bps/day
+  z10_-1.5_0.5: mean excess -9.39 bps/day
+  z10_-1.0_0.0: mean excess -10.35 bps/day
+  z10_-1.0_0.5: mean excess -10.19 bps/day
+  z10_-0.5_0.0: mean excess -11.02 bps/day
+  z10_-0.5_0.5: mean excess -10.28 bps/day
+  z20_-1.5_0.0: mean excess -9.00 bps/day
+  z20_-1.5_0.5: mean excess -8.58 bps/day
+  z20_-1.0_0.0: mean excess -9.34 bps/day
+  z20_-1.0_0.5: mean excess -8.62 bps/day
+  z20_-0.5_0.0: mean excess -9.28 bps/day
+  z20_-0.5_0.5: mean excess -8.01 bps/day
+  z30_-1.5_0.0: mean excess -8.54 bps/day
+  z30_-1.5_0.5: mean excess -7.84 bps/day
+  z30_-1.0_0.0: mean excess -9.24 bps/day
+  z30_-1.0_0.5: mean excess -8.56 bps/day
+  z30_-0.5_0.0: mean excess -9.54 bps/day
+  z30_-0.5_0.5: mean excess -8.48 bps/day
+  best: z30_-1.5_0.5, statistic -0.021
+  p-value: 1.000
+  Verdict RC-1: cannot reject (p 1.000)
+RC-2: 5 strategies, 623 days
+  A: mean excess -11.12 bps/day
+  B: mean excess -12.65 bps/day
+  C: mean excess -12.08 bps/day
+  D: mean excess -11.22 bps/day
+  Z: mean excess -9.32 bps/day
+  best: Z, statistic -0.023
+  p-value: 0.999
+  Verdict RC-2: cannot reject (p 0.999)
