@@ -1,0 +1,31 @@
+Evaluation days: 245, stocks: 38, benchmark Sharpe: 0.091
+ZSCORE Sharpe -0.395 (maxDD -8.7%)
+ZSCORE interval [-2.109, 1.847]
+ZSCORE exposure: 42.1% of stock-days, 97.6% of days
+ZSCORE verdict: NO EDGE
+GBM shuffled: mean -0.649, 95th pct 0.968, max 1.197
+GBM shuffled mean exposure: 0.4% of stock-days
+GBM Sharpe -3.458 (maxDD -4.2%)
+GBM interval [-4.921, -1.104]
+GBM exposure: 5.0% of stock-days, 75.3% of days
+GBM verdict: NO EDGE
+CONFORMAL shuffled: mean -1.580, 95th pct -0.499, max -0.329
+CONFORMAL shuffled mean exposure: 10.5% of stock-days
+CONFORMAL Sharpe -2.473 (maxDD -3.1%)
+CONFORMAL interval [-4.181, -0.493]
+CONFORMAL exposure: 5.8% of stock-days, 72.1% of days
+CONFORMAL verdict: NO EDGE
+LSTM shuffled: mean 0.000, 95th pct 0.000, max 0.000
+LSTM shuffled mean exposure: 0.0% of stock-days
+LSTM seed Sharpes: [-2.142, -1.706, -1.301, -1.731, -1.504]
+LSTM Sharpe -1.706 (maxDD -0.9%)
+LSTM interval [-3.836, 1.003]
+LSTM exposure: 1.2% of stock-days, 23.5% of days
+LSTM verdict: NO EDGE
+TCN shuffled: mean 0.041, 95th pct 0.572, max 1.362
+TCN shuffled mean exposure: 0.0% of stock-days
+TCN seed Sharpes: [-0.976, -1.497, -0.399, -1.673, -1.778]
+TCN Sharpe -1.497 (maxDD -2.2%)
+TCN interval [-2.918, 0.167]
+TCN exposure: 5.9% of stock-days, 77.3% of days
+TCN verdict: NO EDGE

@@ -30,3 +30,8 @@ date,strategy,window,entry,exit,sharpe_before_costs,sharpe_after_costs,max_drawd
 2026-12-26,gbm_fit75_arm_b_v7,,,,,-0.114,-0.080,descriptive fit on 75pct of training rows
 2026-12-26,conformal_arm_c_v7,,,,,0.515,-0.027,dev 2020-2022 38 stocks conformal alpha 0.10
 2026-12-26,gbm_calm_only_arm_d_v7,,,,,1.000,-0.034,descriptive flat on stressed days
+2027-01-01,zscore_holdout_v9,,,,,-0.395,-0.087,holdout 2026 one fit
+2027-01-01,gbm_holdout_v9,,,,,-3.458,-0.042,holdout 2026 one fit
+2027-01-01,conformal_holdout_v9,,,,,-2.473,-0.031,holdout 2026 one fit
+2027-01-01,lstm_holdout_v9,,,,,-1.706,-0.009,holdout 2026 one fit
+2027-01-01,tcn_holdout_v9,,,,,-1.497,-0.022,holdout 2026 one fit
