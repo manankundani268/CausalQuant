@@ -22,3 +22,7 @@ def test_all_tickers_accepts_plain_list():
 def test_universe_v2_has_no_duplicates():
     tickers = all_tickers(load_config("configs/universe_v2.yaml"))
     assert len(tickers) == len(set(tickers))
+
+
+def test_all_tickers_accepts_a_plain_list():
+    assert all_tickers({"tickers": ["B.NS", "A.NS"]}) == ["A.NS", "B.NS"]

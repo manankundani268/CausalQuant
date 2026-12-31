@@ -1,7 +1,7 @@
 import sys
 from pathlib import Path
 
-from causalquant.config import load_config
+from causalquant.config import all_tickers, load_config
 from causalquant.data.loader import download_prices
 from causalquant.data.store import load_prices
 from causalquant.reproduce import check_manifest, compare_prices
@@ -25,7 +25,7 @@ def main():
         if str(cfg["end"]) > "2025-12-31":
             raise SystemExit(f"{config_path} ends after 2025-12-31. Refusing to download.")
         frozen = load_prices(load_config(manifest)["file"])
-        tickers = load_config(config_path)["tickers"]
+        tickers = all_tickers(load_config(config_path))
         fresh = download_prices(tickers, str(cfg["start"]), str(cfg["end"]))
         print(config_path, compare_prices(frozen, fresh))
 

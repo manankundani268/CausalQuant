@@ -18,10 +18,11 @@ def load_config(path: str | Path) -> dict[str, Any]:
 
 
 def all_tickers(config):
+    """Flat sorted list of tickers, whether the YAML groups them by sector or not."""
     tickers = config["tickers"]
     if isinstance(tickers, dict):
-        return [t for group in tickers.values() for t in group]
-    return list(tickers)
+        tickers = [t for group in tickers.values() for t in group]
+    return sorted(set(tickers))
 
 
 def sector_map(config):

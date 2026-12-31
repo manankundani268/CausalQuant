@@ -3,7 +3,7 @@ from pathlib import Path
 
 import yaml
 
-from causalquant.config import load_config
+from causalquant.config import all_tickers, load_config
 from causalquant.data.loader import download_prices
 from causalquant.data.store import file_hash, save_prices
 from causalquant.data.validate import validate_prices
@@ -17,9 +17,14 @@ def main():
         raise SystemExit("Not before 2027-01-01: the year is not over yet.")
     if PATH.exists() or MANIFEST.exists():
         raise SystemExit("Holdout file or manifest exists. Delete by hand to refreeze on purpose.")
-    tickers = load_config("configs/universe_v2.yaml")["tickers"]
-    prices = download_prices(tickers, "2025-12-31", "2027-01-01")
+    cfg = load_config("configs/universe_v2.yaml")
+    expected = load_config(cfg["data"]["manifest"])["columns"]
+    prices = download_prices(all_tickers(cfg), "2025-12-31", "2027-01-01")
     validate_prices(prices)
+    odd = sorted(set(prices.columns) ^ set(expected))
+    if odd:
+        raise SystemExit(f"Columns differ from the v2 file: {odd}")
+    prices = prices[expected]  # same column order as the v2 file, so the join works
     first, last = prices.index.min().date(), prices.index.max().date()
     if str(first) != "2025-12-31":
         raise SystemExit(f"First date is {first}, expected 2025-12-31.")

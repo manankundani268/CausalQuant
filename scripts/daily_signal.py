@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from causalquant.config import load_config
+from causalquant.config import all_tickers, load_config
 from causalquant.data.loader import download_prices
 from causalquant.data.validate import validate_prices
 from causalquant.signals import zscore_positions
@@ -20,7 +20,7 @@ def main():
         print(f"Before {START_DATE}: the daily job does nothing.")
         return
     LIVE.mkdir(parents=True, exist_ok=True)
-    tickers = load_config("configs/universe_v2.yaml")["tickers"]
+    tickers = all_tickers(load_config("configs/universe_v2.yaml"))
     start = (today - timedelta(days=LOOKBACK_DAYS)).isoformat()
     prices = download_prices(tickers, start, (today + timedelta(days=1)).isoformat())
     validate_prices(prices)
