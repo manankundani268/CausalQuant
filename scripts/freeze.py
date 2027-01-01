@@ -15,8 +15,11 @@ def main():
     data_path = Path(config["data"].get("file", "data/raw/prices.parquet"))
     manifest_path = Path(config["data"].get("manifest", "data_manifest.yaml"))
 
-    if data_path.exists():
-        raise SystemExit(f"{data_path} is already frozen. Delete it by hand to refreeze.")
+    if data_path.exists() or manifest_path.exists():
+        raise SystemExit(
+            f"{data_path} or {manifest_path} already exists. "
+            "Delete both by hand to refreeze on purpose."
+        )
 
     tickers = all_tickers(config)
     prices = download_prices(tickers, config["data"]["start"], config["data"]["end"])

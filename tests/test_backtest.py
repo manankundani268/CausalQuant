@@ -184,3 +184,14 @@ def test_drawdown_stop_goes_flat_then_resumes():
     assert out.iloc[3] == -0.05  # 4th loss: equity is 18.5% below peak, stop triggers
     assert (out.iloc[4:9] == 0).all()  # flat for the cooldown
     assert out.iloc[9] != 0  # trading again
+
+
+def test_overlay_scaling_ignores_the_same_days_return():
+    r = noise(0.02)
+    base = risk_overlay(r, max_dd=0.99)
+    for t in (40, 60, 80):
+        changed = r.copy()
+        changed.iloc[t] = 3 * r.iloc[t]
+        out = risk_overlay(changed, max_dd=0.99)
+        assert np.isclose(out.iloc[t], 3 * base.iloc[t])  # the scale was decided before day t
+        assert np.allclose(out.iloc[:t], base.iloc[:t])

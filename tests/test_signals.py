@@ -267,3 +267,13 @@ def test_stress_flags_ignore_the_future():
     changed = prices.copy()
     changed.iloc[400:] = changed.iloc[400:] * np.linspace(1.0, 3.0, 200)[:, None]
     pd.testing.assert_series_equal(full.iloc[:400], stressed_flags(changed).iloc[:400])
+
+
+def test_stress_flag_on_a_day_ignores_that_days_price():
+    prices = common_prices(np.full(600, 0.01))
+    base = stressed_flags(prices)
+    for day in (330, 350, 370):
+        changed = prices.copy()
+        changed.iloc[day] = changed.iloc[day] * 1.5  # a spike on that one day only
+        after = stressed_flags(changed)
+        pd.testing.assert_series_equal(base.iloc[: day + 1], after.iloc[: day + 1])
