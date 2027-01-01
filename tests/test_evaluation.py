@@ -525,3 +525,32 @@ def test_holdout_run_is_reproducible():
     a = holdout_positions(data, dates, train, test, "gbm", shuffle_seed=3)
     b = holdout_positions(data, dates, train, test, "gbm", shuffle_seed=3)
     pd.testing.assert_frame_equal(a, b)
+
+
+def test_purge_uses_the_label_end_date_not_just_the_embargo():
+    data, dates = make_ml_data(days=600, tickers=4)
+    b = blocks_of(dates)
+    data["t1"] = dates[-1]  # every label ends after the test start: all must be dropped
+    keep = purged_train_index(data, dates, b[3], embargo=0)
+    assert keep.sum() == 0
+
+
+def test_purge_keeps_labels_that_end_before_the_test_block():
+    data, dates = make_ml_data(days=600, tickers=4)
+    b = blocks_of(dates)
+    data["t1"] = dates[0]  # every label ends long before the test block
+    keep = purged_train_index(data, dates, b[3], embargo=0)
+    d = data.index.get_level_values("date")
+    assert keep.sum() == (d < dates[b[3]]).sum()
+
+
+def test_walk_forward_fit_training_never_includes_the_test_block():
+    rets = make_rets()  # 600 days, 18 settings
+    b = np.linspace(0, len(rets), 7).astype(int)
+    _, base = walk_forward_fit(rets)
+    target = 0 if base[0] != 0 else 1  # a column fold 1 does not pick on its own
+    planted = rets.copy()
+    planted.iloc[b[1] : b[1] + 5, :] = -0.5  # the first 5 test days: every column crashes...
+    planted.iloc[b[1] : b[1] + 5, target] = 0.5  # ...except the target, which soars
+    _, picks = walk_forward_fit(planted)
+    assert picks[0] == base[0]  # fold 1 trains on earlier days only, so nothing can change
