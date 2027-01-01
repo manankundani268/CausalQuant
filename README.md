@@ -5,7 +5,7 @@ be leakage-proof and honestly evaluated: the question is not "can I make a
 backtest look good?" but "is the result real?"
 
 ## Status
-v0.9: Parts 1 to 12 built; the 2026 holdout is spent. Next: the write-up and the first live run of the daily job.
+v0.9.1: Parts 1 to 12 built; the 2026 holdout is spent. Next: the write-up and the first live run of the daily job.
 
 ## Headline result
 A 20-day z-score mean-reversion strategy on 5 NSE stocks does **not** have an edge.
@@ -193,11 +193,14 @@ numbers come from different machines and library versions, so they are not compa
 ## Part 12: the 2026 forward holdout
 Pre-registered in `docs/protocol/preregistration_v9.md` before any 2026 price was
 downloaded. Five frozen strategies, fitted once on prices to 2025-12-30 and never retrained,
-tested once on 245 return days of 2026 (the last trading day, 2026-12-31, had no prices
-in the frozen file, so it was not evaluated; this deviates from the pre-registered window) with the same costs and pass rules. The 2026 file was
-downloaded once, frozen and hashed (`manifests/prices_holdout_2026.yaml`), and the run
-script checked the hashes and refused to run twice. Benchmark Sharpe (buy-and-hold, same
-days): 0.091. Prediction recorded before the run: NO EDGE for all five.
+tested once on **245 return days** of 2026 with the same costs and pass rules.
+
+The pre-registered window ended on 2026-12-31, but that day has no prices in the frozen
+file (all 38 cells are empty), so it was not evaluated. This deviates from the
+pre-registration. The 2026 file was downloaded once, frozen and hashed
+(`manifests/prices_holdout_2026.yaml`), and the run script checked the hashes and refused
+to run twice. Benchmark Sharpe (buy-and-hold, same days): 0.091. Prediction recorded before
+the run: NO EDGE for all five.
 
 | Strategy | Sharpe | 95% interval | Exposure (stock-days / days) | Verdict |
 |---|---|---|---|---|
@@ -224,6 +227,19 @@ below zero. Every LSTM and TCN seed was negative (LSTM -2.142 to -1.301, TCN -1.
 third pass rule mostly meant "beat doing nothing" for those three. The LSTM held about
 half a stock on average, so its Sharpe rests on very few trades. I did not measure why
 boosting and conformal lost money in 2026. The holdout is spent: no tuning and no retry.
+
+### Mutation check and reproducibility
+`scripts/mutation_check.py` breaks the code in 12 ways (for example removing a shift or
+the purge) and checks that a test fails. One run killed 10 of 12: **two leakage defences
+(the purge, and the walk-forward fit training into the test block) had no test protecting
+them.** The real code was correct, but nothing would have caught a regression. After adding
+tests for both, the final run killed 12 of 12. This shows those 12 breakages are caught,
+not that the code is leak-free.
+
+`python scripts/reproduce.py --fresh` confirms that both frozen data files match their
+hashes and that a new download differs by at most 6.6e-07 relative on any price (the
+tolerance is 1e-6). The 38-stock download needed the loader's retry for 8 tickers on its
+first pass. Fresh downloads drift, so only the frozen files are exactly reproducible.
 
 ## Leakage museum
 Four common ways a signal can use the future, measured on 50 random zero-drift
@@ -286,8 +302,9 @@ pip install -e ".[dev]"
 python scripts/freeze.py        # download, validate, save, write data_manifest.yaml
 python scripts/verify_data.py   # check the data file still matches its hash
 python scripts/tearsheet.py     # print the results above
-pytest                          # 200 tests
+pytest                          # 205 tests
 python scripts/reproduce.py     # check data hashes (add --fresh to compare a new download)
+python scripts/mutation_check.py   # break the code on purpose, check tests notice (writes once)
 python scripts/bench_engine.py --label laptop-cpu   # engine benchmark (writes once)
 streamlit run dashboard/app.py  # results page (needs: pip install -e ".[dashboard]")
 ```
@@ -324,10 +341,10 @@ streamlit run dashboard/app.py  # results page (needs: pip install -e ".[dashboa
 - **2023-2025 has been seen.** The z-score strategy ran on it in v1, and the Part 6
   forced pair ran on it too. Parts 7 to 11 never touched it, but it is not a clean
   holdout for any strategy I built before Part 12. 2026 was a clean holdout, used once.
-- **Exposure of the Part 8 and Part 9 shuffled controls is not printed.** Part 10 and
-  Part 12 print it, so only those controls are like-for-like. I cannot say how much of
-  Part 8's shuffled 0.406 is market drift. The nets' negative shuffled means probably come
-  from near-idle books paying costs, but I did not measure that.
+- **Exposure of the Part 8 and Part 9 shuffled controls is not printed.** Parts 10 and 12
+  print it, so only those controls are like-for-like. I cannot say how much of Part 8's
+  shuffled 0.406 is market drift. The nets' negative shuffled means probably come from
+  near-idle books paying costs, but I did not measure that.
 - **50 shuffled runs (Parts 8, 10 and 12) and 20 per net (Parts 9 and 12) are coarse tests.**
   In Part 8, at least one shuffled run beat the real model.
 - **38 stocks move together.** The effective sample is far smaller than about 28,000 rows.
@@ -356,11 +373,15 @@ streamlit run dashboard/app.py  # results page (needs: pip install -e ".[dashboa
 - **The 2026 holdout is one look at 245 days.** The Sharpe standard error is near 1.0, so
   it can fail to reject an edge but cannot prove one.
 - **The last day of the holdout (2026-12-31) is missing.** The frozen file has an empty row
-  for it (Yahoo had no prices posted when I downloaded), so the run used 245 return days, not
-  the 246 pre-registered. It hit every strategy and the benchmark equally, and I did not refreeze.
+  for it, for a reason I did not investigate, so the run used 245 return days, not the 246
+  pre-registered. It hit every strategy and the benchmark equally, and I did not refreeze.
 - **Five strategies were tested on one year.** The two intervals below zero are not
   corrected for five looks, and conformal is a variant of boosting.
 - **The Part 12 shuffled controls were nearly idle** for boosting, the LSTM and the TCN,
   and the LSTM's own exposure was 1.2% of stock-days, so its Sharpe rests on very few trades.
 - **The holdout is spent.** No tuning or retry on 2026 is allowed, and the 38 tickers were
   chosen in 2026 from surviving companies, so survivorship bias remains.
+- **The mutation check covers 12 breakages I chose,** and I wrote both the code and the
+  tests. It does not prove the code is leak-free.
+- **Yahoo prices drift by up to about 7e-07 relative** between downloads, so only the
+  frozen files reproduce exactly.
