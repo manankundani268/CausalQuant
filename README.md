@@ -241,6 +241,22 @@ hashes and that a new download differs by at most 6.6e-07 relative on any price 
 tolerance is 1e-6). The 38-stock download needed the loader's retry for 8 tickers on its
 first pass. Fresh downloads drift, so only the frozen files are exactly reproducible.
 
+### Reality Check
+`docs/protocol/preregistration_v10.md` fixed White's Reality Check before the run. Two
+families, each asking whether the best strategy beats equal-weight buy-and-hold after
+costs, with a block bootstrap:
+
+| Family | Days | Best strategy | Mean excess | p-value | Verdict |
+|---|---|---|---|---|---|
+| 18 z-score settings, 5 stocks | 746 | z30_-1.5_0.5 | -7.84 bps/day | 1.000 | cannot reject |
+| Part 8 to 10 strategies, 38 stocks | 623 | z-score (20, -1.0, 0.0) | -9.32 bps/day | 0.999 | cannot reject |
+
+Every strategy had a negative average excess return, so there was no edge to find. This
+says little about timing skill: the books are long-only and partly invested, and the
+benchmark is fully invested in a rising market with no costs. **The pre-registration and
+the output were committed together after the run (commit 5dc3a74), so the history does not
+prove the pre-registration came first.** The Part 9 nets are not included.
+
 ## Leakage museum
 Four common ways a signal can use the future, measured on 50 random zero-drift
 price paths (so any profit is fake):
@@ -385,3 +401,7 @@ streamlit run dashboard/app.py  # results page (needs: pip install -e ".[dashboa
   tests. It does not prove the code is leak-free.
 - **Yahoo prices drift by up to about 7e-07 relative** between downloads, so only the
   frozen files reproduce exactly.
+- **The Reality Check was committed after it ran.** The pre-registration and its output
+  share one commit, so the order is not provable from git.
+- **The Reality Check is mostly an exposure result.** Long-only, partly invested books
+  trail a fully invested benchmark in a rising market, and the benchmark has no costs.
