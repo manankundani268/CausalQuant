@@ -21,6 +21,11 @@ def main():
     expected = load_config(cfg["data"]["manifest"])["columns"]
     prices = download_prices(all_tickers(cfg), "2025-12-31", "2027-01-01")
     validate_prices(prices)
+    empty_days = prices.index[prices.isna().all(axis=1)]
+    if len(empty_days):
+        raise SystemExit(
+            f"Days with no prices for any stock: {[str(d.date()) for d in empty_days]}"
+        )
     odd = sorted(set(prices.columns) ^ set(expected))
     if odd:
         raise SystemExit(f"Columns differ from the v2 file: {odd}")

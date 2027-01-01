@@ -193,7 +193,8 @@ numbers come from different machines and library versions, so they are not compa
 ## Part 12: the 2026 forward holdout
 Pre-registered in `docs/protocol/preregistration_v9.md` before any 2026 price was
 downloaded. Five frozen strategies, fitted once on prices to 2025-12-30 and never retrained,
-tested once on 245 days of 2026 with the same costs and pass rules. The 2026 file was
+tested once on 245 return days of 2026 (the last trading day, 2026-12-31, had no prices
+in the frozen file, so it was not evaluated; this deviates from the pre-registered window) with the same costs and pass rules. The 2026 file was
 downloaded once, frozen and hashed (`manifests/prices_holdout_2026.yaml`), and the run
 script checked the hashes and refused to run twice. Benchmark Sharpe (buy-and-hold, same
 days): 0.091. Prediction recorded before the run: NO EDGE for all five.
@@ -353,8 +354,10 @@ streamlit run dashboard/app.py  # results page (needs: pip install -e ".[dashboa
 - **The live job and the paper broker have not run yet.** Only their logic is unit-tested.
 - **Paper trading is a pipeline test.** No strategy here has an edge.
 - **The 2026 holdout is one look at 245 days.** The Sharpe standard error is near 1.0, so
-  it can fail to reject an edge but cannot prove one. I expected 246 evaluation days from
-  247 frozen rows and have not confirmed why the run used 245.
+  it can fail to reject an edge but cannot prove one.
+- **The last day of the holdout (2026-12-31) is missing.** The frozen file has an empty row
+  for it (Yahoo had no prices posted when I downloaded), so the run used 245 return days, not
+  the 246 pre-registered. It hit every strategy and the benchmark equally, and I did not refreeze.
 - **Five strategies were tested on one year.** The two intervals below zero are not
   corrected for five looks, and conformal is a variant of boosting.
 - **The Part 12 shuffled controls were nearly idle** for boosting, the LSTM and the TCN,
