@@ -23,6 +23,10 @@ def main():
     tickers = all_tickers(load_config("configs/universe_v2.yaml"))
     start = (today - timedelta(days=LOOKBACK_DAYS)).isoformat()
     prices = download_prices(tickers, start, (today + timedelta(days=1)).isoformat())
+    empty = prices.index[prices.isna().all(axis=1)]
+    if len(empty):
+        print(f"Dropping days with no prices: {[str(d.date()) for d in empty]}")
+        prices = prices.dropna(how="all")
     validate_prices(prices)
     last = prices.index.max()
     if last.date() < today - timedelta(days=5):
